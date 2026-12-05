@@ -29,6 +29,7 @@ src-tauri/gen/schemas/
 /build-tools/
 /src-tauri/resources/models/sense-voice/model.int8.onnx
 /src-tauri/resources/models/sense-voice/tokens.txt
+/src-tauri/resources/models/streaming-zipformer-zh-en/
 
 # 编辑器
 .vscode/*

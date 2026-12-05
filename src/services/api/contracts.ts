@@ -52,10 +52,13 @@ export const COMMANDS = {
   // AI 练习草案（只编排知识库已有条目）
   practiceDraft: "practice_draft",
 
-  // 语音输入（本地词库纠错 / 内置离线识别）
+  // 语音输入（本地词库纠错 / 内置离线识别 / 流式边说边出字）
   speechRecognize: "speech_recognize",
   speechLocalStatus: "speech_local_status",
   speechLocalListen: "speech_local_listen",
+  speechStreamStart: "speech_stream_start",
+  speechStreamFeed: "speech_stream_feed",
+  speechStreamStop: "speech_stream_stop",
 
   // SAGE Intelligence（1.0.1 新增）
   aiStatus: "ai_status",
@@ -114,6 +117,9 @@ export const COMMAND_STATUS: Record<CommandName, CommandStatus> = {
   speech_recognize: "ready",
   speech_local_status: "ready",
   speech_local_listen: "ready",
+  speech_stream_start: "ready",
+  speech_stream_feed: "ready",
+  speech_stream_stop: "ready",
   // AI：只在桌面端可用；mock 模式返回 unavailable，不伪造结果
   ai_status: "ready",
   ai_version: "ready",

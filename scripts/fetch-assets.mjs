@@ -1,7 +1,7 @@
 /**
- * 首次构建资产自举：SenseVoice 离线模型与 libclang。
+ * 首次构建资产自举：语音模型（SenseVoice 整段 + 流式 Zipformer）与 libclang。
  *
- * 这些二进制资产体积大（模型 ~228MB、libclang ~80–100MB），不纳入 Git；
+ * 这些二进制资产体积大（模型合计 ~440MB、libclang ~80–100MB），不纳入 Git；
  * `npm run tauri:dev` / `npm run tauri:build` 会先调用本脚本补齐缺失文件。
  *
  *   node scripts/fetch-assets.mjs          # 缺失才下载，已存在且大小正确则跳过
@@ -22,6 +22,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 
 const HF_BASE = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main";
+/** 流式双语 Zipformer：说话过程中出字，松开后仍由 SenseVoice 复核 */
+const HF_STREAM_BASE = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20/resolve/main";
 const NUGET_BASE = "https://api.nuget.org/v3-flatcontainer/libclang.runtime.win-x64/18.1.3";
 
 /** 仓库里已经存在的 libclang 也可能是官方 18.1.1，二者都接受 */
@@ -44,6 +46,41 @@ const ASSETS = [
     dest: resolve(ROOT, "src-tauri/resources/models/sense-voice/tokens.txt"),
     size: 315894,
     sha256: "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+  },
+  {
+    name: "流式编码器",
+    url: `${HF_STREAM_BASE}/encoder-epoch-99-avg-1.int8.onnx`,
+    dest: resolve(ROOT, "src-tauri/resources/models/streaming-zipformer-zh-en/encoder-epoch-99-avg-1.int8.onnx"),
+    size: 181895032,
+    sha256: "8fa764187a261844f859d7143ebaa563af5d10adfece4c18a8f414c88cba2a9b",
+  },
+  {
+    name: "流式解码器",
+    url: `${HF_STREAM_BASE}/decoder-epoch-99-avg-1.onnx`,
+    dest: resolve(ROOT, "src-tauri/resources/models/streaming-zipformer-zh-en/decoder-epoch-99-avg-1.onnx"),
+    size: 13876452,
+    sha256: "2e3b5ec371f8899ee6acd829fd753ba45772df57a91bdf37cde3136354e7db7d",
+  },
+  {
+    name: "流式连接器",
+    url: `${HF_STREAM_BASE}/joiner-epoch-99-avg-1.int8.onnx`,
+    dest: resolve(ROOT, "src-tauri/resources/models/streaming-zipformer-zh-en/joiner-epoch-99-avg-1.int8.onnx"),
+    size: 3228404,
+    sha256: "1ed689c5ed19dbaa725d9d191bb4822b5f4855a39e1ffd28cbc1f340d25b2ee0",
+  },
+  {
+    name: "流式词表",
+    url: `${HF_STREAM_BASE}/tokens.txt`,
+    dest: resolve(ROOT, "src-tauri/resources/models/streaming-zipformer-zh-en/tokens.txt"),
+    size: 56317,
+    sha256: "a8e0e4ec53810e433789b54a5c0134a7eaa2ffca595a6334d54c00da858841d3",
+  },
+  {
+    name: "流式 BPE 词表（热词）",
+    url: `${HF_STREAM_BASE}/bpe.vocab`,
+    dest: resolve(ROOT, "src-tauri/resources/models/streaming-zipformer-zh-en/bpe.vocab"),
+    size: 12564,
+    sha256: "d0b642f3a2eacd5fadefdeff9e0e1358cab729647cbb7fe58cf738e1f7407029",
   },
   {
     name: "libclang（bindgen 依赖）",

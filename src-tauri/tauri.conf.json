@@ -32,7 +32,8 @@
     "active": true,
     "targets": "all",
     "resources": [
-      "resources/models/sense-voice/*"
+      "resources/models/sense-voice/*",
+      "resources/models/streaming-zipformer-zh-en/*"
     ],
     "icon": [
       "icons/32x32.png",

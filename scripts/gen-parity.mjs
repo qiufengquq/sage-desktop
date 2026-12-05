@@ -516,5 +516,5 @@ mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(fixture, null, 2)}\n`, "utf8");
 
 console.log(
-  `[parity] 已生成 ${OUT}\n[parity] grading=${grading.length} mastery=${mastery.length} srs=${srs.length} xp=${xp.length} selection=${selection.length}`,
+  `[parity] 已生成 ${OUT}\n[parity] grading=${grading.length} mastery=${mastery.length} srs=${srs.length} xp=${xp.length} selection=${selection.length} ability=${ability.length} stats=${statsCases.length} planner=${planner.length}`,
 );

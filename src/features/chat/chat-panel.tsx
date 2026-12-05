@@ -4,7 +4,7 @@ import { Bot, Check, ChevronsUpDown, Eraser, Loader2, Mic, Send, Square } from "
 import type { AiStatus, AiStreamFinished } from "@/types/ai";
 import type { ExerciseKind, PracticeDraft, TrainingTrack } from "@/types";
 import { aiService, dataSource, practiceService } from "@/services/api";
-import { useVoiceInput } from "@/hooks/use-voice-input";
+import { useVoiceInput, appendVoiceText } from "@/hooks/use-voice-input";
 import { PracticeDraftPanel } from "@/components/common/practice-draft-panel";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,25 @@ const SYSTEM_PROMPT = [
 ].join("");
 
 const QUICK_PROMPTS = ["生成今天的练习", "复习今天到期的内容", "用约 30% 新词安排学习"];
+
+/** 录音中的波形：随麦克风电平起伏，替代静态麦克风图标 */
+function VoiceWave({ level }: { level: number }) {
+  const weights = [0.55, 1, 0.75, 0.95, 0.6];
+  return (
+    <span className="flex h-4 w-4 items-center justify-center gap-[2px]" aria-hidden>
+      {weights.map((weight, index) => (
+        <span
+          key={index}
+          className="h-full w-[2px] rounded-full bg-current transition-transform duration-150 ease-out"
+          style={{
+            transform: `scaleY(${Math.max(0.18, Math.min(1, level * weight * 1.3))})`,
+            opacity: 0.5 + level * 0.5,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
 
 /** 把草案压缩成可放进 system/user 消息的知识库范围 */
 function knowledgeContext(draft: PracticeDraft | null): string {
@@ -209,12 +228,100 @@ export function ChatPanel() {
     [draft],
   );
 
+  // 语音输入只替换本次说出的内容：开始前先记住输入框已有文字
+  const voiceBaseRef = useRef("");
+  /** 上一次已定稿的文本，用来算出这次新增的句子 */
+  const lastPartialRef = useRef("");
+  /** 本次语音里用户是否手动改过输入框（删除/输入） */
+  const editedRef = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  /** 内容超过四行、进入框内滚动状态 */
+  const cappedRef = useRef(false);
+  const settleTimerRef = useRef<number | null>(null);
+  /** 刚定稿的增量：短暂高亮，让"浅色草稿变实色"不那么生硬 */
+  const [freshSuffix, setFreshSuffix] = useState("");
+  const [freshSettled, setFreshSettled] = useState(true);
+  /** 输入框是否已超过一行（决定圆角形态） */
+  const [multiline, setMultiline] = useState(false);
+
   const voice = useVoiceInput({
-    onText: (text) => setInput(text),
+    onSessionStart: () => {
+      voiceBaseRef.current = input;
+      lastPartialRef.current = "";
+      editedRef.current = false;
+      setFreshSuffix("");
+      setFreshSettled(true);
+    },
+    onPartial: (text) => {
+      // 只把"新增的句子"接到当前输入框后面。
+      // 不按 base + 累计文本重算，否则用户中途删掉的字符会被再次写回来。
+      const previous = lastPartialRef.current;
+      lastPartialRef.current = text;
+      if (text.length <= previous.length || !text.startsWith(previous)) return;
+      const added = text.slice(previous.length);
+      if (!added.trim()) return;
+
+      setInput((current) => appendVoiceText(current, added));
+      setFreshSuffix(added);
+      setFreshSettled(false);
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = window.setTimeout(() => setFreshSettled(true), 40);
+    },
+    onText: (text) => {
+      setFreshSuffix("");
+      setFreshSettled(true);
+      // 用户动过输入框时以用户内容为准：终稿只做纠错，不该把删掉的字符补回来
+      if (editedRef.current) return;
+      setInput(appendVoiceText(voiceBaseRef.current, text));
+    },
     contextEntityIds,
     page: "/chat",
     disabled: streaming,
   });
+
+  // 已复核的文字在输入框里正常显示，未复核的草稿以浅色跟在后面
+  const voiceActive = voice.recording || voice.transcribing;
+  const voiceDraft = voiceActive ? voice.liveText : "";
+  const hasFresh = voiceActive && freshSuffix.length > 0 && input.endsWith(freshSuffix);
+
+  // 输入框内容变化时按行数增高，最多四行，超过后框内滚动
+  useEffect(() => {
+    const node = inputRef.current;
+    if (!node) return;
+    node.style.height = "auto";
+    const lineHeight = Number.parseFloat(getComputedStyle(node).lineHeight) || 20;
+    const maxHeight = lineHeight * 4;
+    // 未定稿的浅色草稿实际显示在覆盖层里，不算输入框的内容；
+    // 这里取两者中更高的内容高度，让草稿换行时输入框提前撑开，而不是被压到框外。
+    const mirrorHeight = mirrorRef.current?.scrollHeight ?? 0;
+    const contentHeight = Math.max(node.scrollHeight, mirrorHeight);
+    const height = Math.min(contentHeight, maxHeight);
+    node.style.height = `${height}px`;
+    node.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden";
+    cappedRef.current = contentHeight > maxHeight;
+    setMultiline(contentHeight > lineHeight + 1);
+    if (cappedRef.current) {
+      // 超过四行时始终展示最新的一句：草稿比输入框内容更长，单独滚到底
+      node.scrollTop = node.scrollHeight;
+      if (mirrorRef.current) mirrorRef.current.scrollTop = mirrorRef.current.scrollHeight;
+    }
+  }, [input, voiceDraft, freshSuffix]);
+
+  // 草稿覆盖层与输入框同排版：滚动位置保持一致，避免文字错位
+  useEffect(() => {
+    const node = inputRef.current;
+    const mirror = mirrorRef.current;
+    if (!node || !mirror) return;
+    mirror.scrollLeft = node.scrollLeft;
+    mirror.scrollTop = cappedRef.current ? mirror.scrollHeight : node.scrollTop;
+  }, [input, voiceDraft, freshSuffix]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+    };
+  }, []);
 
   const send = async () => {
     const text = input.trim();
@@ -394,37 +501,89 @@ export function ChatPanel() {
         </div>
       </div>
 
-      {/* 底部：单行输入 + 模型选择 + 语音 + 发送 */}
+      {/* 底部：输入（自动增高，最多四行） + 模型选择 + 语音 + 发送 */}
       <div className="shrink-0 px-6 pt-2 pb-6">
         <div className="mx-auto w-full max-w-[780px]">
           <div
             className={cn(
-              "flex items-center gap-1.5 rounded-full border bg-surface py-1.5 pr-1.5 pl-4 transition-colors",
+              "flex items-center gap-1.5 border bg-surface py-1.5 pr-1.5 pl-4 transition-colors",
+              multiline ? "rounded-2xl" : "rounded-full",
               voice.recording
                 ? "border-brand/60 ring-1 ring-brand/15"
                 : "border-line focus-within:border-brand/50",
             )}
           >
-            <input
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void send();
+            <div className="relative min-w-0 flex-1">
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  // 语音进行中的手动修改以用户为准，终稿不再覆盖
+                  if (voice.state !== "idle") editedRef.current = true;
+                }}
+                onScroll={(event) => {
+                  const mirror = mirrorRef.current;
+                  if (!mirror) return;
+                  mirror.scrollLeft = event.currentTarget.scrollLeft;
+                  mirror.scrollTop = cappedRef.current
+                    ? mirror.scrollHeight
+                    : event.currentTarget.scrollTop;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+                disabled={!providerId}
+                placeholder={
+                  voiceDraft
+                    ? ""
+                    : voice.transcribing
+                      ? "正在按上下文整理本次语音…"
+                      : voice.recording
+                        ? "正在聆听，说完一句会自动写入…"
+                        : providerId
+                          ? "问点什么，或按麦克风说出你想练习的内容"
+                          : "先配置一个 AI 服务商（上方草案仍可直接开始）"
                 }
-              }}
-              disabled={!providerId}
-              placeholder={
-                voice.transcribing
-                  ? "正在识别语音并对齐知识库…"
-                  : providerId
-                    ? "问点什么，或按麦克风说出你想练习的内容"
-                    : "先配置一个 AI 服务商（上方草案仍可直接开始）"
-              }
-              aria-label="对话输入"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted/70 disabled:opacity-60"
-            />
+                aria-label="对话输入"
+                className={cn(
+                  "w-full resize-none bg-transparent p-0 text-[13.5px] leading-[20px] outline-none transition-colors placeholder:text-ink-muted/70 disabled:opacity-60",
+                  voiceActive ? "text-transparent caret-ink" : "text-ink",
+                )}
+              />
+              {voiceActive && (
+                // 已复核与未复核的文字用深浅区分：前者正常色，后者浅色；
+                // 刚定稿的增量短暂高亮，再平滑过渡成正常颜色
+                <div
+                  ref={mirrorRef}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 overflow-hidden text-[13.5px] leading-[20px] break-words whitespace-pre-wrap"
+                >
+                  {hasFresh ? (
+                    <>
+                      <span className="text-ink">
+                        {input.slice(0, input.length - freshSuffix.length)}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-[3px] transition-[color,background-color] duration-700 ease-out",
+                          freshSettled ? "bg-transparent text-ink" : "bg-brand/15 text-brand",
+                        )}
+                      >
+                        {freshSuffix}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-ink">{input}</span>
+                  )}
+                  {voiceDraft && <span className="text-ink-muted">{voiceDraft}</span>}
+                </div>
+              )}
+            </div>
 
             {/* 当前模型：显示在输入框内，点击后向上展开可选模型列表 */}
             <DropdownMenu>
@@ -500,7 +659,7 @@ export function ChatPanel() {
                 voice.recording
                   ? "停止语音输入"
                   : voice.supported
-                    ? "语音转文字（本地词库自动纠错）"
+                    ? "语音输入（边说边写，结束自动纠错）"
                     : "当前环境不支持语音输入"
               }
               className={cn(
@@ -510,8 +669,10 @@ export function ChatPanel() {
             >
               {voice.transcribing ? (
                 <Loader2 className="animate-spin" />
+              ) : voice.recording ? (
+                <VoiceWave level={voice.level} />
               ) : (
-                <Mic className={cn(voice.recording && "animate-pulse")} />
+                <Mic />
               )}
             </Button>
 

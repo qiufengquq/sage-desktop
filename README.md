@@ -19,9 +19,10 @@ SAGE Intelligence 0.1.0（`ai-core` / `ai-core-tauri`，随仓库内 `crates/` �
 | Rust | stable ≥ 1.85（开发使用 1.99） | Tauri + SAGE Intelligence |
 | WebView2 | Windows 10/11 自带 | 桌面渲染 |
 | LLVM / libclang | 构建 `sherpa-rs` 时必需 | 工作区 `.cargo/config.toml` 默认指向 `build-tools/libclang` |
-| SenseVoice 模型 | `src-tauri/resources/models/sense-voice/` | 离线语音识别资源（随安装包分发） |
+| SenseVoice 模型 | `src-tauri/resources/models/sense-voice/` | 离线语音识别资源（整段复核） |
+| 流式 Zipformer 模型 | `src-tauri/resources/models/streaming-zipformer-zh-en/` | 流式语音识别资源（边说边出字） |
 
-> 上述构建资产（`build-tools/`、SenseVoice 模型）体积较大（约 320MB），未纳入 Git 跟踪。
+> 上述构建资产（`build-tools/`、语音模型）体积较大（约 760MB），未纳入 Git 跟踪。
 > `npm run tauri:dev` / `npm run tauri:build` 会先执行 `scripts/fetch-assets.mjs`
 > 自动下载缺失文件并校验 SHA-256；也可手动执行 `npm run assets` 预下载，
 > 或用 `npm run assets:check` 校验现有文件。离线环境请按脚本输出的 URL 手动放置。

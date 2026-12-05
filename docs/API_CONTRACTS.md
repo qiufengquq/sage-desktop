@@ -197,17 +197,26 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 |---|---|---|---|
 | `speech_recognize` | `text`, `contextEntityIds?`, `page?` | `SpeechRecognition` | ✅ **SQLite**（本地发音词库 + 上下文纠错） |
 | `speech_local_status` | — | `SpeechLocalStatus` | ✅ 内置模型是否存在 / 支持语言 / 设备 |
-| `speech_local_listen` | `audioBase64` | `SpeechLocalResult` | ✅ **本地推理**（sherpa-onnx + SenseVoice，不联网） |
+| `speech_local_listen` | `audioBase64` | `SpeechLocalResult` | ✅ **本地推理**（sherpa-onnx + SenseVoice，整段复核） |
+| `speech_stream_start` | — | — | ✅ **本地推理**（流式双语 Zipformer，开始一次会话） |
+| `speech_stream_feed` | `pcmBase64`, `sampleRate` | `String`（当前累计文本） | ✅ **本地推理**（增量送音频，边说边出字） |
+| `speech_stream_stop` | — | `String`（最后文本） | ✅ 结束流式会话并释放音频流 |
 
 > 识别策略：
-> - 声学转写由内置 SenseVoice 模型完成，音频只在 Rust 侧处理，不上传；
+> - **双引擎**：说话过程中由流式 Zipformer 每 ~400ms 增量识别，草稿先以浅色显示；
+>   每说完一句（停顿约 600ms）就把这一句的音频交给 SenseVoice 复核，通过后立即以正常颜色定稿；
+>   松手时最后一句同样送检，再对整段做词库 + 上下文纠错，避免长段落中途停止时丢失大量文本；
+> - 流式识别会把词库中常用/较长的英文词作为**热词**送进解码器（`modified_beam_search`，
+>   上限 200 条、权重 1.5），在解码阶段就减少生词/长词的错识；热词变化时识别器会自动重建；
+> - 流式模型缺失时自动退回能量检测分段 + SenseVoice 的原有链路，输入不受影响；
+> - 声学转写由内置模型完成，音频只在 Rust 侧处理，不上传；
 > - 词库 `speech_lexicon` 只从 `vocabulary` 同步，不生成词库外的词；
 > - 音近匹配（v/w、th/s、l/r、清浊辅音）+ 字符 n-gram 向量检索 + 上下文加权；
 > - 上下文来自当前练习草案的 `entityId`，到期复习词额外加权；
 > - 每次纠正写 `speech_corrections`，供后续个性化排序。
 >
-> 录音为单段非流式，前端单次上限 10 秒；模型缺失时 `speech_local_status`
-> 会返回不可用，输入框自动隐藏语音入口，文本输入不受影响。
+> 单次录音上限 60 秒；模型缺失时 `speech_local_status` 会返回不可用，
+> 输入框自动隐藏语音入口，文本输入不受影响。
 >
 > 麦克风权限：Tauri 已在 `on_permission_request` 中放行 `Microphone`；
 > 若仍提示被拒绝，需要 Windows「隐私和安全性 → 麦克风」允许桌面应用访问。

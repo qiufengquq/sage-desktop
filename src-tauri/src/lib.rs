@@ -68,10 +68,13 @@ pub fn run() {
             learning::review_submit,
             // AI 练习草案（仅编排知识库已有条目）
             learning::practice_draft,
-            // 语音输入：本地词库纠错 + 内置离线识别
+            // 语音输入：本地词库纠错 + 内置离线识别 + 流式边说边出字
             speech::speech_recognize,
             speech::speech_local_status,
             speech::speech_local_listen,
+            speech::speech_stream_start,
+            speech::speech_stream_feed,
+            speech::speech_stream_stop,
             // 知识库
             knowledge::knowledge_graph,
             knowledge::knowledge_list,

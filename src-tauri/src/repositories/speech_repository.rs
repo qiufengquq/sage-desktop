@@ -127,3 +127,52 @@ pub fn record_correction(
 pub fn count(conn: &Connection) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COUNT(*) FROM speech_lexicon", [], |row| row.get(0))?)
 }
+
+/// 流式识别的热词表：常用词 + 长词优先，最多 `limit` 条。
+///
+/// 只取纯字母/空格/连字符/撇号的词条，避免把中文释义、标点当成热词送进模型。
+pub fn hotwords(conn: &Connection, limit: i64) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT l.term
+           FROM speech_lexicon l
+           JOIN entities e ON e.id = l.entity_id AND e.deprecated_at IS NULL
+          ORDER BY l.usage_count DESC, LENGTH(l.term) DESC, l.term ASC
+          LIMIT ?1",
+    )?;
+    let rows = stmt.query_map([limit], |row| row.get::<_, String>(0))?;
+
+    let mut result = Vec::new();
+    for row in rows {
+        let term = row?;
+        let usable = term.chars().any(|ch| ch.is_ascii_alphabetic())
+            && term
+                .chars()
+                .all(|ch| ch.is_ascii_alphabetic() || ch == ' ' || ch == '-' || ch == '\'');
+        if usable {
+            result.push(term);
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::Database;
+
+    #[test]
+    fn hotwords_are_plain_english_terms_only() {
+        let db = Database::open_in_memory_with_content().expect("open");
+        let terms = db
+            .with_tx(|tx| {
+                sync_from_vocabulary(tx)?;
+                hotwords(tx, 200)
+            })
+            .expect("hotwords");
+
+        assert!(!terms.is_empty(), "种子词库应有可用热词");
+        assert!(terms
+            .iter()
+            .all(|term| term.chars().any(|ch| ch.is_ascii_alphabetic())));
+    }
+}

@@ -11,5 +11,6 @@ pub mod practice_service;
 pub mod review_service;
 pub mod speech_local;
 pub mod speech_service;
+pub mod speech_stream;
 pub mod state_updater;
 pub mod training_service;

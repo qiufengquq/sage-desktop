@@ -125,38 +125,33 @@ fn engine<'a>(
 }
 
 /// 模型候选目录：安装包资源目录 → 应用数据目录 → 源码目录（开发期）
-fn candidate_dirs(app: &AppHandle) -> Vec<PathBuf> {
+fn candidate_dirs(app: &AppHandle, model_dir: &str) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
 
     if let Ok(dir) = app.path().resource_dir() {
         // 打包后资源保留 `resources/...` 相对路径
-        dirs.push(dir.join("resources").join(MODEL_DIR));
-        dirs.push(dir.join(MODEL_DIR));
+        dirs.push(dir.join("resources").join(model_dir));
+        dirs.push(dir.join(model_dir));
         // dev 模式下资源会落在 target/debug/_up_/ 下
-        dirs.push(dir.join("_up_").join("resources").join(MODEL_DIR));
+        dirs.push(dir.join("_up_").join("resources").join(model_dir));
     }
     if let Ok(dir) = app.path().app_data_dir() {
-        dirs.push(dir.join(MODEL_DIR));
+        dirs.push(dir.join(model_dir));
     }
     dirs.push(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("resources")
-            .join(MODEL_DIR),
+            .join(model_dir),
     );
 
     dirs
 }
 
 fn resolve_model(app: &AppHandle) -> Option<(PathBuf, PathBuf)> {
-    candidate_dirs(app).into_iter().find_map(|dir| {
-        let model = dir.join(MODEL_FILE);
-        let tokens = dir.join(TOKENS_FILE);
-        if model.is_file() && tokens.is_file() {
-            Some((model, tokens))
-        } else {
-            None
-        }
-    })
+    let dir = candidate_dirs(app, MODEL_DIR)
+        .into_iter()
+        .find(|dir| dir.join(MODEL_FILE).is_file() && dir.join(TOKENS_FILE).is_file())?;
+    Some((dir.join(MODEL_FILE), dir.join(TOKENS_FILE)))
 }
 
 /// 交付给识别引擎的模型路径。
@@ -165,41 +160,60 @@ fn resolve_model(app: &AppHandle) -> Option<(PathBuf, PathBuf)> {
 /// 所以这里保证交出去的是纯 ASCII 路径：原路径本身是 ASCII 就直接用，
 /// 否则先取 8.3 短路径，再不行把模型复制到纯 ASCII 的数据目录。
 fn resolve_ascii_model(app: &AppHandle) -> Option<(PathBuf, PathBuf)> {
-    let (model, tokens) = resolve_model(app)?;
-    if is_ascii(&model) && is_ascii(&tokens) {
-        return Some((model, tokens));
+    let mut paths = ascii_model(app, MODEL_DIR, &[MODEL_FILE, TOKENS_FILE])?.into_iter();
+    Some((paths.next()?, paths.next()?))
+}
+
+/// 把 `model_dir` 下的一组文件解析成引擎可直接打开的 ASCII 路径。
+///
+/// 流式识别（`speech_stream`）复用这套逻辑，区别只是文件个数。
+pub(crate) fn ascii_model(
+    app: &AppHandle,
+    model_dir: &str,
+    files: &[&str],
+) -> Option<Vec<PathBuf>> {
+    let origin = candidate_dirs(app, model_dir)
+        .into_iter()
+        .find(|dir| files.iter().all(|file| dir.join(file).is_file()))?;
+    let sources: Vec<PathBuf> = files.iter().map(|file| origin.join(file)).collect();
+
+    if sources.iter().all(|path| is_ascii(path)) {
+        return Some(sources);
     }
 
-    if let (Some(short_model), Some(short_tokens)) = (short_path(&model), short_path(&tokens)) {
-        if is_ascii(&short_model) && is_ascii(&short_tokens) {
-            return Some((short_model, short_tokens));
+    let shorts: Option<Vec<PathBuf>> = sources.iter().map(|path| short_path(path)).collect();
+    if let Some(shorts) = shorts {
+        if shorts.iter().all(|path| is_ascii(path)) {
+            return Some(shorts);
         }
     }
 
-    let dir = ascii_staging_dir(app)?;
-    let target_model = dir.join(MODEL_FILE);
-    let target_tokens = dir.join(TOKENS_FILE);
-    if !(same_size(&model, &target_model) && same_size(&tokens, &target_tokens)) {
-        fs::create_dir_all(&dir).ok()?;
-        fs::copy(&model, &target_model).ok()?;
-        fs::copy(&tokens, &target_tokens).ok()?;
+    let dir = ascii_staging_dir(app, model_dir)?;
+    fs::create_dir_all(&dir).ok()?;
+    let mut targets = Vec::with_capacity(sources.len());
+    for (source, file) in sources.iter().zip(files.iter()) {
+        let target = dir.join(file);
+        if !same_size(source, &target) {
+            fs::copy(source, &target).ok()?;
+        }
+        targets.push(target);
     }
 
-    if is_ascii(&target_model) && is_ascii(&target_tokens) {
-        Some((target_model, target_tokens))
+    if targets.iter().all(|path| is_ascii(path)) {
+        Some(targets)
     } else {
         None
     }
 }
 
 /// 模型暂存目录：必须全 ASCII，否则引擎仍然打不开
-fn ascii_staging_dir(app: &AppHandle) -> Option<PathBuf> {
+fn ascii_staging_dir(app: &AppHandle, model_dir: &str) -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(dir) = app.path().app_local_data_dir() {
-        candidates.push(dir.join(MODEL_DIR));
+        candidates.push(dir.join(model_dir));
     }
-    candidates.push(PathBuf::from(r"C:\ProgramData\Sage").join(MODEL_DIR));
-    candidates.push(std::env::temp_dir().join("sage").join(MODEL_DIR));
+    candidates.push(PathBuf::from(r"C:\ProgramData\Sage").join(model_dir));
+    candidates.push(std::env::temp_dir().join("sage").join(model_dir));
 
     candidates
         .into_iter()
