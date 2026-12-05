@@ -3,8 +3,21 @@ import { Link, useNavigate } from "react-router";
 import { Bot, Check, ChevronsUpDown, Eraser, Loader2, Mic, Send, Square } from "lucide-react";
 import type { AiStatus, AiStreamFinished } from "@/types/ai";
 import type { ExerciseKind, PracticeDraft, TrainingTrack } from "@/types";
-import { aiService, dataSource, practiceService } from "@/services/api";
-import { useVoiceInput, appendVoiceText } from "@/hooks/use-voice-input";
+import {
+  aiService,
+  dashboardService,
+  dataSource,
+  engineService,
+  knowledgeService,
+  practiceService,
+} from "@/services/api";
+import { DEFAULT_KNOWLEDGE_FILTER } from "@/types/knowledge";
+import { composeChatSystem } from "@/lib/ai/persona";
+import { pickMethod } from "@/lib/ai/method-picker";
+import { buildLearnerProfile } from "@/lib/ai/learner-profile";
+import { LearnerInsightCard } from "./components/learner-insight";
+import { useQuery } from "@/hooks/use-query";
+import { useVoiceInput, useVoiceLevel, appendVoiceText } from "@/hooks/use-voice-input";
 import { PracticeDraftPanel } from "@/components/common/practice-draft-panel";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -18,10 +31,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /**
- * 练习的硬边界：模型只能用下面"知识库范围"里的条目和既有题型。
- * 不在列表里的内容一律说明"不在当前知识库"，不允许编造。
+ * 不可谈判的基础规则：模型只能用"知识库范围"里的条目和既有题型。
+ * 人设与学习模型只能在此基础上调整语气与安排，不能覆盖它。
  */
-const SYSTEM_PROMPT = [
+const BASE_RULES = [
   "你是 SAGE 的 AI 练习助手。",
   "只能使用“知识库范围”里列出的条目与既有题型（选择、填空、拼写、听写、翻译、排序、纠错、改写、跟读、情景对话）来组织练习或讲解；",
   "不得引入列表之外的知识点，不得编造单词、例句或答案。",
@@ -31,8 +44,10 @@ const SYSTEM_PROMPT = [
 
 const QUICK_PROMPTS = ["生成今天的练习", "复习今天到期的内容", "用约 30% 新词安排学习"];
 
-/** 录音中的波形：随麦克风电平起伏，替代静态麦克风图标 */
-function VoiceWave({ level }: { level: number }) {
+/** 录音中的波形：随麦克风电平起伏，替代静态麦克风图标。
+ *  自己订阅电平，避免录音时整个对话页跟着重渲染。 */
+function VoiceWave() {
+  const level = useVoiceLevel();
   const weights = [0.55, 1, 0.75, 0.95, 0.6];
   return (
     <span className="flex h-4 w-4 items-center justify-center gap-[2px]" aria-hidden>
@@ -75,12 +90,37 @@ interface ChatMessage {
   reasoning?: string;
   status: "streaming" | "done" | "cancelled" | "error";
   error?: string;
+  /** 本次回答采用的学习方法（AI 按场景自动选择，用户无需配置） */
+  methodName?: string;
+  methodReason?: string;
 }
 
 let messageSeq = 0;
 function nextId() {
   messageSeq += 1;
   return `msg_${messageSeq}`;
+}
+
+/** 对话历史预算：超出时只带最近一段，避免 prompt 随会话无限增长 */
+const HISTORY_MAX_CHARS = 4_000;
+const HISTORY_MAX_MESSAGES = 12;
+
+/**
+ * 把已有对话压成 prompt 里的一段文本：
+ * 从最新一条往前累计，条数或字符数到上限就停，并标明"已省略"。
+ */
+function recentTranscript(history: ChatMessage[]): string {
+  const lines: string[] = [];
+  let chars = 0;
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const item = history[index];
+    const line = `${item.role === "user" ? "用户" : "助手"}：${item.content}`;
+    if (lines.length >= HISTORY_MAX_MESSAGES || chars + line.length > HISTORY_MAX_CHARS) break;
+    lines.unshift(line);
+    chars += line.length;
+  }
+  const omitted = lines.length < history.length;
+  return `${omitted ? "（更早的对话已省略）\n" : ""}${lines.join("\n")}`;
 }
 
 /**
@@ -103,6 +143,8 @@ export function ChatPanel() {
 
   const requestRef = useRef<string | null>(null);
   const assistantIdRef = useRef<string | null>(null);
+  /** 还在等 startStream 返回时就点了"停止"：拿到 requestId 后立即取消 */
+  const stopPendingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -150,6 +192,32 @@ export function ChatPanel() {
     };
   }, []);
 
+  const engineQuery = useQuery((options) => engineService.getSnapshot(options), []);
+  const engine = engineQuery.data;
+  /** 当前启用的三项：参与 system prompt 组装，也用于顶部标识 */
+  const activePersona =
+    engine?.personas.find((item) => item.id === engine.selection.personaId) ?? null;
+  const activeModel = engine?.models.find((item) => item.id === engine.selection.modelId) ?? null;
+  const activeMethod = engine?.methods.find((item) => item.id === engine.selection.methodId) ?? null;
+
+  // 学情分析：首页快照 + 知识库摘要，全部由现有数据现算，不新增存储
+  const dashboardQuery = useQuery((options) => dashboardService.getDashboard(options), []);
+  const knowledgeQuery = useQuery(
+    (options) => knowledgeService.getKnowledgeList(DEFAULT_KNOWLEDGE_FILTER, options),
+    [],
+  );
+  const learner = useMemo(
+    () =>
+      dashboardQuery.data && knowledgeQuery.data
+        ? buildLearnerProfile({
+            dashboard: dashboardQuery.data,
+            knowledge: knowledgeQuery.data,
+            model: activeModel,
+          })
+        : null,
+    [dashboardQuery.data, knowledgeQuery.data, activeModel],
+  );
+
   const providers = status?.providers ?? [];
   const provider = providers.find((item) => item.id === providerId) ?? null;
 
@@ -172,9 +240,13 @@ export function ChatPanel() {
   }, []);
 
   const finishAssistant = useCallback((payload: AiStreamFinished) => {
+    // 只接受当前请求的终态：requestRef 为空表示 startStream 还没返回，
+    // 此时事件只可能属于当前这次请求。迟到的旧流终态直接丢弃。
+    if (requestRef.current && payload.requestId !== requestRef.current) return;
     const id = assistantIdRef.current;
     assistantIdRef.current = null;
     requestRef.current = null;
+    stopPendingRef.current = false;
     setStreaming(false);
     if (!id) return;
     setMessages((prev) =>
@@ -330,9 +402,7 @@ export function ChatPanel() {
     const history = messages.filter(
       (item) => item.role === "user" || item.status === "done" || item.status === "cancelled",
     );
-    const transcript = history
-      .map((item) => `${item.role === "user" ? "用户" : "助手"}：${item.content}`)
-      .join("\n");
+    const transcript = recentTranscript(history);
     const context = knowledgeContext(draft);
     const prompt = [
       context ? `知识库范围（只能使用这些条目）：\n${context}` : "知识库范围：当前为空。",
@@ -342,12 +412,40 @@ export function ChatPanel() {
       .filter(Boolean)
       .join("\n\n");
 
+    // 学习方法不再由设置页切换：按这句话的场景临时挑一个，
+    // 没有匹配时回退到上次选择/当前节奏偏好的方法。
+    const picked = pickMethod({
+      text,
+      model: activeModel,
+      candidates: engine?.methods ?? [],
+      fallbackId: engine?.selection.methodId ?? null,
+    });
+
+    // 人设与学习模型只调整语气和安排，不改变知识边界；
+    // 学习者画像让回答能结合当前状态与性格，但不逐条复述数据。
+    const system = composeChatSystem({
+      baseRules: BASE_RULES,
+      persona: activePersona,
+      model: activeModel,
+      method: picked?.method ?? activeMethod,
+      learner: learner?.summary ?? null,
+    });
+
     const assistantId = nextId();
     assistantIdRef.current = assistantId;
+    requestRef.current = null;
+    stopPendingRef.current = false;
     setMessages((prev) => [
       ...prev,
       { id: nextId(), role: "user", content: text, status: "done" },
-      { id: assistantId, role: "assistant", content: "", status: "streaming" },
+      {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        status: "streaming",
+        methodName: picked?.method.name,
+        methodReason: picked?.reason,
+      },
     ]);
     setInput("");
     setStreaming(true);
@@ -356,12 +454,13 @@ export function ChatPanel() {
       prompt,
       providerId,
       model: model ?? undefined,
-      system: SYSTEM_PROMPT,
+      system,
     });
 
     if (!response.ok) {
       assistantIdRef.current = null;
       setStreaming(false);
+      stopPendingRef.current = false;
       setMessages((prev) =>
         prev.map((item) =>
           item.id === assistantId
@@ -376,10 +475,20 @@ export function ChatPanel() {
       return;
     }
     requestRef.current = response.data.requestId;
+    // 请求返回前用户就点了停止：现在才拿得到 requestId，补发取消
+    if (stopPendingRef.current) {
+      stopPendingRef.current = false;
+      await aiService.cancelStream(response.data.requestId);
+    }
   };
 
   const stop = async () => {
-    if (requestRef.current) await aiService.cancelStream(requestRef.current);
+    if (requestRef.current) {
+      await aiService.cancelStream(requestRef.current);
+      return;
+    }
+    // startStream 还没返回：记下意图，等 requestId 到手再取消
+    if (streaming) stopPendingRef.current = true;
   };
 
   const hasProviders = providers.length > 0;
@@ -392,6 +501,12 @@ export function ChatPanel() {
           <Bot className="size-4 shrink-0 text-brand" />
           <h1 className="text-[15px] font-medium text-ink">AI 对话</h1>
           <Badge variant="brand">知识库内练习</Badge>
+          {activePersona && (
+            <span className="hidden items-center gap-1 text-2xs text-ink-muted sm:flex">
+              人设
+              <span className="text-ink-soft">{activePersona.name}</span>
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
           {streaming && (
@@ -424,6 +539,15 @@ export function ChatPanel() {
                 disabled={streaming}
                 onStartTraining={goTraining}
                 onReview={goReview}
+              />
+            </div>
+          )}
+
+          {learner && (
+            <div className="mb-6">
+              <LearnerInsightCard
+                profile={learner}
+                onOpenKnowledge={(id) => navigate(`/knowledge?id=${encodeURIComponent(id)}`)}
               />
             </div>
           )}
@@ -484,6 +608,12 @@ export function ChatPanel() {
                       : "bg-sunken/60 text-ink-soft",
                   )}
                 >
+                  {message.methodName && (
+                    <span className="mb-1 block text-[10px] leading-relaxed text-ink-muted">
+                      本次方法：{message.methodName}
+                      {message.methodReason ? ` · ${message.methodReason}` : ""}
+                    </span>
+                  )}
                   {message.content || (message.status === "streaming" ? "正在生成…" : "")}
                   {message.status === "streaming" && message.content && (
                     <Loader2 className="ml-1 inline size-3 animate-spin text-ink-muted" />
@@ -670,7 +800,7 @@ export function ChatPanel() {
               {voice.transcribing ? (
                 <Loader2 className="animate-spin" />
               ) : voice.recording ? (
-                <VoiceWave level={voice.level} />
+                <VoiceWave />
               ) : (
                 <Mic />
               )}

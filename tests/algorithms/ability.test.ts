@@ -55,7 +55,11 @@ describe("能力画像", () => {
     const ability = buildAbilityProfile({
       profile,
       assessmentAttempts: [
-        assessmentAttempt({ id: "aa_old", score: 40, finishedAt: new Date(NOW.getTime() - 86400000).toISOString() }),
+        assessmentAttempt({
+          id: "aa_old",
+          score: 40,
+          finishedAt: new Date(NOW.getTime() - 86400000).toISOString(),
+        }),
         assessmentAttempt({ id: "aa_new", score: 90, finishedAt: NOW.toISOString() }),
       ],
       trainingAttempts: [],

@@ -27,18 +27,28 @@ describe("复习调度（SM-2 变体）", () => {
     expect(result.intervalDays).toBe(0);
     expect(result.repetition).toBe(0);
     expect(result.lapseCount).toBe(1);
-    expect(new Date(result.dueAt).getTime()).toBe(NOW.getTime() + SRS_PARAMS.relearnMinutes * 60000);
+    expect(new Date(result.dueAt).getTime()).toBe(
+      NOW.getTime() + SRS_PARAMS.relearnMinutes * 60000,
+    );
     expect(result.ease).toBeCloseTo(2.3, 5);
   });
 
   it("第二次成功：间隔延长到 3 天", () => {
-    const result = scheduleNext({ ease: 2.5, intervalDays: 1, repetition: 1, lapseCount: 0 }, "good", NOW);
+    const result = scheduleNext(
+      { ease: 2.5, intervalDays: 1, repetition: 1, lapseCount: 0 },
+      "good",
+      NOW,
+    );
     expect(result.intervalDays).toBe(3);
     expect(result.repetition).toBe(2);
   });
 
   it("连续成功后按难度因子增长", () => {
-    const result = scheduleNext({ ease: 2.5, intervalDays: 10, repetition: 3, lapseCount: 0 }, "good", NOW);
+    const result = scheduleNext(
+      { ease: 2.5, intervalDays: 10, repetition: 3, lapseCount: 0 },
+      "good",
+      NOW,
+    );
     expect(result.intervalDays).toBe(25);
     expect(result.dueAt).toBe(new Date(NOW.getTime() + 25 * DAY).toISOString());
   });
@@ -51,7 +61,11 @@ describe("复习调度（SM-2 变体）", () => {
   });
 
   it("模糊时按 1.2 倍增长并降低难度因子", () => {
-    const result = scheduleNext({ ease: 2.5, intervalDays: 10, repetition: 3, lapseCount: 0 }, "hard", NOW);
+    const result = scheduleNext(
+      { ease: 2.5, intervalDays: 10, repetition: 3, lapseCount: 0 },
+      "hard",
+      NOW,
+    );
     expect(result.intervalDays).toBe(12);
     expect(result.ease).toBeCloseTo(2.35, 5);
   });
@@ -83,7 +97,11 @@ describe("复习调度（SM-2 变体）", () => {
   });
 
   it("间隔上限 180 天", () => {
-    const result = scheduleNext({ ease: 2.8, intervalDays: 170, repetition: 8, lapseCount: 0 }, "easy", NOW);
+    const result = scheduleNext(
+      { ease: 2.8, intervalDays: 170, repetition: 8, lapseCount: 0 },
+      "easy",
+      NOW,
+    );
     expect(result.intervalDays).toBe(SRS_PARAMS.maxIntervalDays);
   });
 

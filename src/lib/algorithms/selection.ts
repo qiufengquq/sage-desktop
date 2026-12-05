@@ -46,5 +46,3 @@ export function selectExercises(input: SelectionInput): Exercise[] {
     .slice(0, Math.max(0, count))
     .map((item) => item.exercise);
 }
-
-

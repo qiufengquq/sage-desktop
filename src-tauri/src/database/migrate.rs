@@ -41,6 +41,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "0004_speech",
         sql: include_str!("migrations/0004_speech.sql"),
     },
+    Migration {
+        version: 5,
+        name: "0005_engine",
+        sql: include_str!("migrations/0005_engine.sql"),
+    },
 ];
 
 fn checksum(sql: &str) -> String {
@@ -66,8 +71,11 @@ fn ensure_table(conn: &Connection) -> AppResult<()> {
 }
 
 fn applied(conn: &Connection) -> AppResult<Vec<(i64, String)>> {
-    let mut stmt = conn.prepare("SELECT version, checksum FROM schema_migrations ORDER BY version")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+    let mut stmt =
+        conn.prepare("SELECT version, checksum FROM schema_migrations ORDER BY version")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })?;
     let mut result = Vec::new();
     for row in rows {
         result.push(row?);
@@ -179,7 +187,10 @@ mod tests {
         }
 
         let message = reopen_error(&path);
-        assert!(message.contains("高于当前程序"), "未识别未来版本：{message}");
+        assert!(
+            message.contains("高于当前程序"),
+            "未识别未来版本：{message}"
+        );
         cleanup(&path);
     }
 
@@ -241,11 +252,10 @@ mod tests {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
             assert_eq!(version, crate::database::SCHEMA_VERSION);
 
-            let (rows, status): (i64, String) = conn.query_row(
-                "SELECT COUNT(*), MAX(status) FROM plan_items",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )?;
+            let (rows, status): (i64, String) =
+                conn.query_row("SELECT COUNT(*), MAX(status) FROM plan_items", [], |row| {
+                    Ok((row.get(0)?, row.get(1)?))
+                })?;
             assert_eq!(rows, 1, "迁移丢了计划项");
             assert_eq!(status, "done", "done 未折进 status");
 

@@ -15,7 +15,10 @@ pub struct ScoreOutcome {
 
 impl ScoreOutcome {
     fn full(correct: bool) -> Self {
-        Self { correct, partial: if correct { 1.0 } else { 0.0 } }
+        Self {
+            correct,
+            partial: if correct { 1.0 } else { 0.0 },
+        }
     }
 }
 
@@ -109,7 +112,11 @@ pub fn score_answer(kind: &str, payload: &Json, value: &Json) -> ScoreOutcome {
 
             ScoreOutcome {
                 correct: total == 0 || hits == total,
-                partial: if total == 0 { 0.0 } else { hits as f64 / total as f64 },
+                partial: if total == 0 {
+                    0.0
+                } else {
+                    hits as f64 / total as f64
+                },
             }
         }
 
@@ -177,7 +184,11 @@ pub fn score_answer(kind: &str, payload: &Json, value: &Json) -> ScoreOutcome {
             let correct = normalize_answer(&ordered) == normalize_answer(&expected);
             ScoreOutcome {
                 correct,
-                partial: if correct { 1.0 } else { similarity(&ordered, &expected) },
+                partial: if correct {
+                    1.0
+                } else {
+                    similarity(&ordered, &expected)
+                },
             }
         }
 
@@ -187,7 +198,11 @@ pub fn score_answer(kind: &str, payload: &Json, value: &Json) -> ScoreOutcome {
             let correct = normalize_answer(&typed) == normalize_answer(&expected);
             ScoreOutcome {
                 correct,
-                partial: if correct { 1.0 } else { similarity(&typed, &expected) },
+                partial: if correct {
+                    1.0
+                } else {
+                    similarity(&typed, &expected)
+                },
             }
         }
 
@@ -195,7 +210,10 @@ pub fn score_answer(kind: &str, payload: &Json, value: &Json) -> ScoreOutcome {
             let typed = as_text(value);
             let target = payload.get("text").map(as_text).unwrap_or_default();
             let partial = similarity(&typed, &target);
-            ScoreOutcome { correct: partial >= 0.8, partial }
+            ScoreOutcome {
+                correct: partial >= 0.8,
+                partial,
+            }
         }
 
         "roleplay" => {
@@ -237,11 +255,18 @@ pub fn score_answer(kind: &str, payload: &Json, value: &Json) -> ScoreOutcome {
 
             ScoreOutcome {
                 correct: total == 0 || hits == total,
-                partial: if total == 0 { 0.0 } else { hits as f64 / total as f64 },
+                partial: if total == 0 {
+                    0.0
+                } else {
+                    hits as f64 / total as f64
+                },
             }
         }
 
-        _ => ScoreOutcome { correct: false, partial: 0.0 },
+        _ => ScoreOutcome {
+            correct: false,
+            partial: 0.0,
+        },
     }
 }
 
@@ -271,9 +296,8 @@ pub fn answer_of(kind: &str, payload: &Json) -> Json {
             }
         }
 
-        "spelling" | "dictation" | "error-correction" | "translate" | "rewrite" | "sentence-order" => {
-            payload.get("answer").cloned().unwrap_or(Json::Null)
-        }
+        "spelling" | "dictation" | "error-correction" | "translate" | "rewrite"
+        | "sentence-order" => payload.get("answer").cloned().unwrap_or(Json::Null),
 
         "word-match" => payload.get("pairs").cloned().unwrap_or(Json::Null),
 

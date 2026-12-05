@@ -99,7 +99,9 @@ describe("学习计划生成", () => {
       ...previous,
       today: {
         ...previous.today,
-        items: previous.today.items.map((item, i) => (i === 0 ? { ...item, done: true, status: "done" as const } : item)),
+        items: previous.today.items.map((item, i) =>
+          i === 0 ? { ...item, done: true, status: "done" as const } : item,
+        ),
       },
     };
 

@@ -16,66 +16,90 @@ use crate::services::{
 };
 
 /// 学习总览：全部由 SQLite 中的训练 / 测评 / 复习事实聚合。
+///
+/// 必须是 `async` + `blocking`：同步 command 在 IPC 线程执行，
+/// 与阻塞池中的写事务抢同一把数据库锁时会冻结界面。
 #[tauri::command]
-pub fn dashboard_snapshot(app: AppHandle) -> AppResult<Value> {
+pub async fn dashboard_snapshot(app: AppHandle) -> AppResult<Value> {
     let db = db(&app);
-    db.with_tx(|tx| {
-        let data = dashboard_service::build(tx, Local::now())?;
-        serde_json::to_value(data)
-            .map_err(|err| AppError::internal(format!("总览序列化失败：{err}")))
+    blocking(move || {
+        db.with_tx(|tx| {
+            let data = dashboard_service::build(tx, Local::now())?;
+            serde_json::to_value(data)
+                .map_err(|err| AppError::internal(format!("总览序列化失败：{err}")))
+        })
     })
+    .await
 }
 
 /* --------------------------------- 数据分析 -------------------------------- */
 
 /// 学习数据：每日/每周/趋势/遗忘曲线/时段分布，全部由 SQLite 聚合。
 #[tauri::command]
-pub fn analytics_query(app: AppHandle, range: Option<u16>) -> AppResult<Value> {
+pub async fn analytics_query(app: AppHandle, range: Option<u16>) -> AppResult<Value> {
     let db = db(&app);
-    db.with_conn(|conn| {
-        let data = analytics_service::build(conn, i64::from(range.unwrap_or(7)), Local::now())?;
-        serde_json::to_value(data)
-            .map_err(|err| AppError::internal(format!("学习数据序列化失败：{err}")))
+    blocking(move || {
+        db.with_conn(|conn| {
+            let data = analytics_service::build(conn, i64::from(range.unwrap_or(7)), Local::now())?;
+            serde_json::to_value(data)
+                .map_err(|err| AppError::internal(format!("学习数据序列化失败：{err}")))
+        })
     })
+    .await
 }
 
 /* --------------------------------- AI 规划 -------------------------------- */
 
 #[tauri::command]
-pub fn plan_get(app: AppHandle) -> AppResult<Value> {
+pub async fn plan_get(app: AppHandle) -> AppResult<Value> {
     let db = db(&app);
-    db.with_tx(|tx| {
-        let plan = plan_service::get_plan(tx, Local::now())?;
-        serde_json::to_value(plan).map_err(|err| AppError::internal(format!("计划序列化失败：{err}")))
+    blocking(move || {
+        db.with_tx(|tx| {
+            let plan = plan_service::get_plan(tx, Local::now())?;
+            serde_json::to_value(plan)
+                .map_err(|err| AppError::internal(format!("计划序列化失败：{err}")))
+        })
     })
+    .await
 }
 
 #[tauri::command]
-pub fn plan_regenerate(app: AppHandle) -> AppResult<Value> {
+pub async fn plan_regenerate(app: AppHandle) -> AppResult<Value> {
     let db = db(&app);
-    db.with_tx(|tx| {
-        let plan = plan_service::regenerate(tx, Local::now(), "regenerate")?;
-        serde_json::to_value(plan).map_err(|err| AppError::internal(format!("计划序列化失败：{err}")))
+    blocking(move || {
+        db.with_tx(|tx| {
+            let plan = plan_service::regenerate(tx, Local::now(), "regenerate")?;
+            serde_json::to_value(plan)
+                .map_err(|err| AppError::internal(format!("计划序列化失败：{err}")))
+        })
     })
+    .await
 }
 
 #[tauri::command]
-pub fn plan_apply_difficulty(app: AppHandle, level: f64) -> AppResult<Value> {
+pub async fn plan_apply_difficulty(app: AppHandle, level: f64) -> AppResult<Value> {
     let db = db(&app);
-    db.with_tx(|tx| {
-        let plan = plan_service::apply_difficulty(tx, level, Local::now())?;
-        serde_json::to_value(plan).map_err(|err| AppError::internal(format!("计划序列化失败：{err}")))
+    blocking(move || {
+        db.with_tx(|tx| {
+            let plan = plan_service::apply_difficulty(tx, level, Local::now())?;
+            serde_json::to_value(plan)
+                .map_err(|err| AppError::internal(format!("计划序列化失败：{err}")))
+        })
     })
+    .await
 }
 
 #[tauri::command]
-pub fn plan_toggle_item(app: AppHandle, item_id: String) -> AppResult<Value> {
+pub async fn plan_toggle_item(app: AppHandle, item_id: String) -> AppResult<Value> {
     let db = db(&app);
-    db.with_tx(|tx| {
-        let items = plan_service::toggle_item(tx, &item_id, Local::now())?;
-        serde_json::to_value(items)
-            .map_err(|err| AppError::internal(format!("计划项序列化失败：{err}")))
+    blocking(move || {
+        db.with_tx(|tx| {
+            let items = plan_service::toggle_item(tx, &item_id, Local::now())?;
+            serde_json::to_value(items)
+                .map_err(|err| AppError::internal(format!("计划项序列化失败：{err}")))
+        })
     })
+    .await
 }
 
 /* ---------------------------------- 测评 ---------------------------------- */
@@ -111,7 +135,9 @@ pub async fn assessment_check(
 ) -> AppResult<AnswerCheck> {
     let db = db(&app);
     blocking(move || {
-        db.with_conn(|conn| answer_service::check_assessment(conn, &module_id, &exercise_id, &value))
+        db.with_conn(|conn| {
+            answer_service::check_assessment(conn, &module_id, &exercise_id, &value)
+        })
     })
     .await
 }
@@ -200,9 +226,7 @@ pub async fn review_submit(
 ) -> AppResult<ReviewSubmitResult> {
     let db = db(&app);
     blocking(move || {
-        db.with_tx(|tx| {
-            review_service::submit(tx, &entity_id, &rating, submission_id.as_deref())
-        })
+        db.with_tx(|tx| review_service::submit(tx, &entity_id, &rating, submission_id.as_deref()))
     })
     .await
 }

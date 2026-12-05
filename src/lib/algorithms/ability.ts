@@ -147,7 +147,13 @@ export function buildAbilityProfile(input: AbilityInput): AbilityProfile {
       "语法测评",
       "语法点平均掌握度",
     ),
-    buildAxis("speaking", speakingAssessment?.score ?? null, speakingAccuracy.value, "口语测评", "口语训练正确率"),
+    buildAxis(
+      "speaking",
+      speakingAssessment?.score ?? null,
+      speakingAccuracy.value,
+      "口语测评",
+      "口语训练正确率",
+    ),
     buildAxisFromAccuracy("listening", listeningAccuracy, "听写 / 跟读题正确率"),
     buildAxisFromAccuracy("reading", readingAccuracy, "完形 / 翻译题正确率"),
     buildAxisFromAccuracy("writing", writingAccuracy, "改写 / 翻译题正确率"),
@@ -161,7 +167,9 @@ export function buildAbilityProfile(input: AbilityInput): AbilityProfile {
   const strengths = ranked
     .filter((axis) => axis.score >= axis.benchmark)
     .slice(0, 2)
-    .map((axis) => `${axis.label} ${axis.score} 分，高于参考均值 ${axis.score - axis.benchmark} 分`);
+    .map(
+      (axis) => `${axis.label} ${axis.score} 分，高于参考均值 ${axis.score - axis.benchmark} 分`,
+    );
   const weaknesses = ranked
     .filter((axis) => axis.score < axis.benchmark)
     .slice(-2)
@@ -197,7 +205,12 @@ function buildAxis(
 
   if (assessment !== null && secondary !== null) {
     const score = Math.round(assessment * 0.6 + secondary * 0.4);
-    return axisOf(key, score, "measured", `${assessmentLabel} ${assessment} 分 × 60% + ${secondaryLabel} ${secondary} × 40%`);
+    return axisOf(
+      key,
+      score,
+      "measured",
+      `${assessmentLabel} ${assessment} 分 × 60% + ${secondaryLabel} ${secondary} × 40%`,
+    );
   }
   if (assessment !== null) {
     return axisOf(key, assessment, "measured", `${assessmentLabel} ${assessment} 分`);
@@ -216,7 +229,12 @@ function buildAxisFromAccuracy(
   if (accuracy.value === null || accuracy.items < 4) {
     return axisOf(key, FALLBACK[key], "estimated", `基线估值（${label}样本不足）`);
   }
-  return axisOf(key, accuracy.value, "estimated", `${label} ${accuracy.value}%（${accuracy.items} 题）`);
+  return axisOf(
+    key,
+    accuracy.value,
+    "estimated",
+    `${label} ${accuracy.value}%（${accuracy.items} 题）`,
+  );
 }
 
 function axisOf(

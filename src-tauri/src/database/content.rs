@@ -28,21 +28,97 @@ struct Target {
 
 /// 顺序即外键依赖顺序：父表在前
 const TARGETS: &[Target] = &[
-    Target { table: "entities", conflict: &["id"], timestamps: true },
-    Target { table: "vocabulary", conflict: &["entity_id"], timestamps: false },
-    Target { table: "word_meanings", conflict: &["entity_id", "sort_order"], timestamps: false },
-    Target { table: "word_examples", conflict: &["id"], timestamps: false },
-    Target { table: "grammar_points", conflict: &["entity_id"], timestamps: false },
-    Target { table: "grammar_examples", conflict: &["id"], timestamps: false },
-    Target { table: "grammar_mistakes", conflict: &["id"], timestamps: false },
-    Target { table: "sentences", conflict: &["entity_id"], timestamps: false },
-    Target { table: "knowledge_relations", conflict: &["source_id", "target_id", "relation"], timestamps: false },
-    Target { table: "training_options", conflict: &["id"], timestamps: false },
-    Target { table: "exercises", conflict: &["id"], timestamps: false },
-    Target { table: "exercise_entities", conflict: &["exercise_id", "entity_id"], timestamps: false },
-    Target { table: "assessment_modules", conflict: &["id"], timestamps: false },
-    Target { table: "assessment_sections", conflict: &["id"], timestamps: false },
-    Target { table: "assessment_section_exercises", conflict: &["section_id", "exercise_id"], timestamps: false },
+    Target {
+        table: "entities",
+        conflict: &["id"],
+        timestamps: true,
+    },
+    Target {
+        table: "vocabulary",
+        conflict: &["entity_id"],
+        timestamps: false,
+    },
+    Target {
+        table: "word_meanings",
+        conflict: &["entity_id", "sort_order"],
+        timestamps: false,
+    },
+    Target {
+        table: "word_examples",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "grammar_points",
+        conflict: &["entity_id"],
+        timestamps: false,
+    },
+    Target {
+        table: "grammar_examples",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "grammar_mistakes",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "sentences",
+        conflict: &["entity_id"],
+        timestamps: false,
+    },
+    Target {
+        table: "knowledge_relations",
+        conflict: &["source_id", "target_id", "relation"],
+        timestamps: false,
+    },
+    Target {
+        table: "training_options",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "exercises",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "exercise_entities",
+        conflict: &["exercise_id", "entity_id"],
+        timestamps: false,
+    },
+    Target {
+        table: "assessment_modules",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "assessment_sections",
+        conflict: &["id"],
+        timestamps: false,
+    },
+    Target {
+        table: "assessment_section_exercises",
+        conflict: &["section_id", "exercise_id"],
+        timestamps: false,
+    },
+    // 学习引擎：内置模型 / 方法 / 人设随内容包同步，用户导入项不受影响
+    Target {
+        table: "learning_models",
+        conflict: &["id"],
+        timestamps: true,
+    },
+    Target {
+        table: "study_methods",
+        conflict: &["id"],
+        timestamps: true,
+    },
+    Target {
+        table: "personas",
+        conflict: &["id"],
+        timestamps: true,
+    },
 ];
 
 #[derive(Debug, Deserialize)]
@@ -153,7 +229,11 @@ fn sync_inner(conn: &mut Connection, force: bool) -> AppResult<SyncReport> {
     if !force {
         if let Some(current) = metadata_get(conn, VERSION_KEY)? {
             if current == pack.version {
-                return Ok(SyncReport { version: pack.version, skipped: true, rows: 0 });
+                return Ok(SyncReport {
+                    version: pack.version,
+                    skipped: true,
+                    rows: 0,
+                });
             }
         }
     }
@@ -188,7 +268,11 @@ fn sync_inner(conn: &mut Connection, force: bool) -> AppResult<SyncReport> {
     }
     tx.commit()?;
 
-    Ok(SyncReport { version: pack.version, skipped: false, rows: total })
+    Ok(SyncReport {
+        version: pack.version,
+        skipped: false,
+        rows: total,
+    })
 }
 
 /// 当前内容包的版本号（前端"本地数据"页展示用）
@@ -211,8 +295,10 @@ mod tests {
     }
 
     fn table_count(conn: &Connection, table: &str) -> i64 {
-        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
-            .expect("count")
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .expect("count")
     }
 
     #[test]

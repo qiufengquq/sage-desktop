@@ -220,8 +220,17 @@ pub fn find_outcome_by_submission(
         )
         .ok();
 
-    let Some((id, module_id, score, accuracy, level, strengths, weaknesses, recommendation, finished_at)) =
-        head
+    let Some((
+        id,
+        module_id,
+        score,
+        accuracy,
+        level,
+        strengths,
+        weaknesses,
+        recommendation,
+        finished_at,
+    )) = head
     else {
         return Ok(None);
     };
@@ -270,7 +279,10 @@ pub fn weakest_follow_up(
 ) -> Option<FollowUp> {
     let scored: Vec<&SectionOutcome> = per_section.iter().filter(|item| item.total > 0).collect();
     let weakest = scored.iter().min_by_key(|item| item.score)?;
-    let section = module?.sections.iter().find(|item| item.id == weakest.section_id)?;
+    let section = module?
+        .sections
+        .iter()
+        .find(|item| item.id == weakest.section_id)?;
 
     Some(FollowUp {
         label: format!("训练{}", weakest.title),

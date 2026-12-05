@@ -55,7 +55,10 @@ pub async fn ai_provider_upsert(
     let ai = app.state::<AppState>().ai.clone();
 
     blocking(move || {
-        db.with_tx(|tx| {
+        // 密钥在数据库事务之外写入：事务失败时必须把文件恢复到原样，
+        // 否则会出现"设置里没有这个 Provider，本机却还留着它的密钥"。
+        let previous_keys = secrets::load(ai.data_dir())?;
+        let outcome = db.with_tx(|tx| {
             let id = provider.id.trim().to_string();
             if id.is_empty() {
                 return Err(AppError::invalid("providerId 不能为空"));
@@ -101,7 +104,14 @@ pub async fn ai_provider_upsert(
             ai_repository::upsert(tx, &record)?;
             ai.reload(tx)?;
             Ok(record.to_view())
-        })
+        });
+
+        if outcome.is_err() {
+            if let Err(restore) = secrets::save(ai.data_dir(), &previous_keys) {
+                eprintln!("[ai] 回滚 AI 凭据失败：{restore}");
+            }
+        }
+        outcome
     })
     .await
 }
@@ -112,14 +122,22 @@ pub async fn ai_provider_delete(app: AppHandle, provider_id: String) -> AppResul
     let ai = app.state::<AppState>().ai.clone();
 
     blocking(move || {
-        db.with_tx(|tx| {
+        let previous_keys = secrets::load(ai.data_dir())?;
+        let outcome = db.with_tx(|tx| {
             let removed = ai_repository::delete(tx, &provider_id)? > 0;
             if removed {
                 secrets::remove(ai.data_dir(), &provider_id)?;
                 ai.reload(tx)?;
             }
             Ok(removed)
-        })
+        });
+
+        if outcome.is_err() {
+            if let Err(restore) = secrets::save(ai.data_dir(), &previous_keys) {
+                eprintln!("[ai] 回滚 AI 凭据失败：{restore}");
+            }
+        }
+        outcome
     })
     .await
 }
@@ -183,9 +201,12 @@ pub async fn ai_provider_models(
     api_key: Option<String>,
 ) -> AppResult<Vec<String>> {
     let ai = app.state::<AppState>().ai.clone();
-    let saved = provider_id
-        .as_deref()
-        .and_then(|id| ai.snapshot().providers.into_iter().find(|item| item.id == id));
+    let saved = provider_id.as_deref().and_then(|id| {
+        ai.snapshot()
+            .providers
+            .into_iter()
+            .find(|item| item.id == id)
+    });
 
     let base_url = base_url
         .as_deref()
@@ -204,7 +225,10 @@ pub async fn ai_provider_models(
         .unwrap_or_else(|| "openai-compatible".to_string());
     let protocol = normalize_protocol(&raw_protocol);
 
-    let api_key = match api_key.map(|value| value.trim().to_string()).filter(|value| !value.is_empty()) {
+    let api_key = match api_key
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    {
         Some(value) => value,
         None => {
             let provider_id = provider_id
@@ -279,7 +303,11 @@ fn model_ids_from(body: &Value) -> Vec<String> {
                 .map(str::to_string)
                 .or_else(|| item.get("id").and_then(Value::as_str).map(str::to_string))
                 .or_else(|| item.get("name").and_then(Value::as_str).map(str::to_string))
-                .or_else(|| item.get("model").and_then(Value::as_str).map(str::to_string))
+                .or_else(|| {
+                    item.get("model")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                })
         })
         .map(|id| id.trim().to_string())
         .filter(|id| !id.is_empty())
@@ -305,9 +333,15 @@ pub async fn ai_complete(
     let request = build_request(&prompt, system.as_deref(), target.as_ref())?;
 
     let context = CallContext::generate();
-    let outcome = engine.complete(request, &context).await.map_err(state::core_error)?;
+    let outcome = engine
+        .complete(request, &context)
+        .await
+        .map_err(state::core_error)?;
 
-    Ok(completion_view(outcome, target.as_ref().map(|item| item.model.clone())))
+    Ok(completion_view(
+        outcome,
+        target.as_ref().map(|item| item.model.clone()),
+    ))
 }
 
 /* ---------------------------------- 流式 ---------------------------------- */
@@ -354,7 +388,10 @@ pub async fn ai_stream_start(
 
     Ok(AiStreamHandle {
         request_id,
-        provider_id: target.as_ref().map(|item| item.provider_id.clone()).unwrap_or_default(),
+        provider_id: target
+            .as_ref()
+            .map(|item| item.provider_id.clone())
+            .unwrap_or_default(),
         model: target
             .as_ref()
             .map(|item| item.model.clone())
@@ -418,7 +455,11 @@ fn resolve_target(
     }))
 }
 
-fn build_request(prompt: &str, system: Option<&str>, target: Option<&Target>) -> AppResult<AiRequest> {
+fn build_request(
+    prompt: &str,
+    system: Option<&str>,
+    target: Option<&Target>,
+) -> AppResult<AiRequest> {
     let text = prompt.trim();
     if text.is_empty() {
         return Err(AppError::invalid("prompt 不能为空"));
@@ -522,7 +563,10 @@ mod tests {
         assert_eq!(model_ids_from(&anthropic), vec!["claude-sonnet-4"]);
 
         let ollama = json!({"models": [{"name": "llama3.2:latest"}, {"model": "qwen2.5:7b"}]});
-        assert_eq!(model_ids_from(&ollama), vec!["llama3.2:latest", "qwen2.5:7b"]);
+        assert_eq!(
+            model_ids_from(&ollama),
+            vec!["llama3.2:latest", "qwen2.5:7b"]
+        );
 
         let plain = json!(["b-model", "a-model", "a-model"]);
         assert_eq!(model_ids_from(&plain), vec!["a-model", "b-model"]);

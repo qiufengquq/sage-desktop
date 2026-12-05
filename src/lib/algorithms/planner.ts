@@ -100,7 +100,11 @@ export function generatePlan(input: PlanGenerationInput): StudyPlan {
     title: `弱点专项 · ${weakest.label}`,
     activity: AXIS_ACTIVITY[weakest.key],
     minutes: focusMinutes,
-    action: { type: "training", kind: training.kind, track: training.track } satisfies PlanItemAction,
+    action: {
+      type: "training",
+      kind: training.kind,
+      track: training.track,
+    } satisfies PlanItemAction,
     done: false,
     status: "pending",
     xp: focusMinutes * 3,
@@ -264,7 +268,12 @@ function buildAdvice(
 
   advice.push({
     id: "adv_weakest",
-    kind: weakest.key === "speaking" ? "speaking" : weakest.key === "grammar" ? "grammar" : "vocabulary",
+    kind:
+      weakest.key === "speaking"
+        ? "speaking"
+        : weakest.key === "grammar"
+          ? "grammar"
+          : "vocabulary",
     title: `把最短的一块补上：${weakest.label}`,
     body: `${weakest.label}当前 ${weakest.score} 分，与参考均值差 ${
       weakest.benchmark - weakest.score
@@ -280,7 +289,14 @@ function buildAdvice(
   advice.push({
     id: "adv_difficulty",
     kind: "grammar",
-    title: accuracy === null ? "先用一组训练校准难度" : accuracy > 85 ? "该提高难度了" : accuracy < 70 ? "先把正确率稳住" : "保持节奏，逐步加量",
+    title:
+      accuracy === null
+        ? "先用一组训练校准难度"
+        : accuracy > 85
+          ? "该提高难度了"
+          : accuracy < 70
+            ? "先把正确率稳住"
+            : "保持节奏，逐步加量",
     body:
       accuracy === null
         ? "还没有足够的训练记录，完成一组训练后系统会自动给出难度建议。"
@@ -331,13 +347,13 @@ function carryOverDone(items: PlanItem[], previous: StudyPlan | null | undefined
   const doneKeys = new Set(
     previous.today.items
       .filter((item) => item.done)
-      .map((item) => `${item.action.type}:${item.action.type === "training" ? item.action.kind : ""}`),
+      .map(
+        (item) => `${item.action.type}:${item.action.type === "training" ? item.action.kind : ""}`,
+      ),
   );
   return items.map((item) => {
     const key = `${item.action.type}:${item.action.type === "training" ? item.action.kind : ""}`;
-    return doneKeys.has(key)
-      ? { ...item, done: true, status: "done" as const }
-      : item;
+    return doneKeys.has(key) ? { ...item, done: true, status: "done" as const } : item;
   });
 }
 

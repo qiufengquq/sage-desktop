@@ -44,7 +44,12 @@ pub fn apply_review(
     compose(state, update, schedule, at)
 }
 
-fn update_snapshot(state: &EntityState, partial: f64, difficulty: i64, now_ms: i64) -> mastery::Update {
+fn update_snapshot(
+    state: &EntityState,
+    partial: f64,
+    difficulty: i64,
+    now_ms: i64,
+) -> mastery::Update {
     mastery::update_mastery(
         &mastery::Snapshot {
             mastery: state.mastery,
@@ -103,19 +108,40 @@ mod tests {
     #[test]
     fn improves_mastery_and_schedules_review() {
         let state = EntityState::new("w_demo", "word", "2026-11-13T00:00:00.000Z");
-        let outcome = apply_performance(&state, 1.0, 3, 1_763_000_000_000, "2026-11-14T00:00:00.000Z");
+        let outcome = apply_performance(
+            &state,
+            1.0,
+            3,
+            1_763_000_000_000,
+            "2026-11-14T00:00:00.000Z",
+        );
 
         assert!(outcome.after > outcome.before);
         assert!(outcome.next.due_at.is_some());
         assert_eq!(outcome.next.review_count, 1);
-        assert_eq!(outcome.next.last_reviewed_at.as_deref(), Some("2026-11-14T00:00:00.000Z"));
+        assert_eq!(
+            outcome.next.last_reviewed_at.as_deref(),
+            Some("2026-11-14T00:00:00.000Z")
+        );
     }
 
     #[test]
     fn same_score_produces_same_state_for_any_entry() {
         let state = EntityState::new("w_demo", "word", "2026-11-13T00:00:00.000Z");
-        let first = apply_performance(&state, 0.5, 4, 1_763_000_000_000, "2026-11-14T00:00:00.000Z");
-        let second = apply_performance(&state, 0.5, 4, 1_763_000_000_000, "2026-11-14T00:00:00.000Z");
+        let first = apply_performance(
+            &state,
+            0.5,
+            4,
+            1_763_000_000_000,
+            "2026-11-14T00:00:00.000Z",
+        );
+        let second = apply_performance(
+            &state,
+            0.5,
+            4,
+            1_763_000_000_000,
+            "2026-11-14T00:00:00.000Z",
+        );
 
         assert_eq!(first.next.mastery, second.next.mastery);
         assert_eq!(first.next.due_at, second.next.due_at);

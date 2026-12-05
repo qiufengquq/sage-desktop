@@ -1,10 +1,7 @@
 import { create } from "zustand";
 import type { LearningDb } from "@/types";
 import { buildSeedDb } from "@/services/data/seed";
-import {
-  createLocalRepository,
-  type LearningRepository,
-} from "@/services/data/repository";
+import { createLocalRepository, type LearningRepository } from "@/services/data/repository";
 
 /**
  * 领域状态仓库。

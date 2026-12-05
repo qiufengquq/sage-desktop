@@ -16,9 +16,7 @@ use crate::models::assessment::{
 };
 use crate::models::exercise::{Exercise, ExerciseAnswer};
 use crate::models::state::EntityState;
-use crate::repositories::{
-    assessment_repository, mastery_repository, state_repository,
-};
+use crate::repositories::{assessment_repository, mastery_repository, state_repository};
 
 /// 模块结构（含题目），下发给客户端前**剥离答案字段**。
 ///
@@ -55,7 +53,8 @@ pub fn submit(
     }
     let submission_key = submission_id.to_string();
 
-    if let Some(existing) = assessment_repository::find_outcome_by_submission(tx, &submission_key)? {
+    if let Some(existing) = assessment_repository::find_outcome_by_submission(tx, &submission_key)?
+    {
         return Ok(AssessmentOutcome {
             duplicate: true,
             ..existing
@@ -86,7 +85,10 @@ pub fn submit(
             let answer = answer_by_id.get(item.id.as_str());
             let outcome = match answer {
                 Some(answer) => grading::score_answer(&item.kind, item.payload(), &answer.value),
-                None => grading::ScoreOutcome { correct: false, partial: 0.0 },
+                None => grading::ScoreOutcome {
+                    correct: false,
+                    partial: 0.0,
+                },
             };
 
             partial_by_exercise.insert(item.id.clone(), outcome.partial);
@@ -130,7 +132,7 @@ pub fn submit(
     };
 
     let mut sorted: Vec<&SectionOutcome> = scored.clone();
-    sorted.sort_by(|left, right| right.score.cmp(&left.score));
+    sorted.sort_by_key(|item| std::cmp::Reverse(item.score));
 
     let strengths: Vec<String> = sorted
         .iter()
@@ -155,12 +157,14 @@ pub fn submit(
         None => "各项水平接近，可以直接进入 B2 阶段的长句与学术表达训练。".to_string(),
     };
 
-    let follow_up = assessment_repository::weakest_follow_up(module_id, &per_section, Some(&module))
-        .map(|item| FollowUp {
-            label: item.label,
-            kind: item.kind,
-            track: item.track,
-        });
+    let follow_up =
+        assessment_repository::weakest_follow_up(module_id, &per_section, Some(&module)).map(
+            |item| FollowUp {
+                label: item.label,
+                kind: item.kind,
+                track: item.track,
+            },
+        );
 
     let level = ability::level_of_score(score).to_string();
     let duration_ms: i64 = answers.iter().map(|answer| answer.elapsed_ms).sum();
@@ -318,7 +322,11 @@ mod tests {
 
         // 允许存在"无需作答"的分项（如口语评估项），但每个模块至少要有一道题
         for module in &modules {
-            let items: usize = module.sections.iter().map(|section| section.items.len()).sum();
+            let items: usize = module
+                .sections
+                .iter()
+                .map(|section| section.items.len())
+                .sum();
             assert!(items > 0, "模块 {} 没有任何题目", module.id);
         }
     }
@@ -342,14 +350,18 @@ mod tests {
 
         db.with_conn(|conn| {
             let attempts: i64 =
-                conn.query_row("SELECT COUNT(*) FROM assessment_attempts", [], |row| row.get(0))?;
+                conn.query_row("SELECT COUNT(*) FROM assessment_attempts", [], |row| {
+                    row.get(0)
+                })?;
             let sections: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM assessment_section_results",
                 [],
                 |row| row.get(0),
             )?;
             let answers_count: i64 =
-                conn.query_row("SELECT COUNT(*) FROM assessment_answers", [], |row| row.get(0))?;
+                conn.query_row("SELECT COUNT(*) FROM assessment_answers", [], |row| {
+                    row.get(0)
+                })?;
             assert_eq!(attempts, 1);
             assert_eq!(sections, module.sections.len() as i64);
             assert!(answers_count > 0);
@@ -379,7 +391,9 @@ mod tests {
         assert!(second.duplicate, "命中幂等键应标记为重复");
         db.with_conn(|conn| {
             let attempts: i64 =
-                conn.query_row("SELECT COUNT(*) FROM assessment_attempts", [], |row| row.get(0))?;
+                conn.query_row("SELECT COUNT(*) FROM assessment_attempts", [], |row| {
+                    row.get(0)
+                })?;
             assert_eq!(attempts, 1);
             Ok(())
         })

@@ -33,8 +33,9 @@ export function ReviewSummaryView({
     count: results.filter((result) => result.rating === rating).length,
   }));
   const xp = results.reduce((acc, result) => acc + result.xp, 0);
-  const remembered = results.filter((result) => result.rating === "good" || result.rating === "easy")
-    .length;
+  const remembered = results.filter(
+    (result) => result.rating === "good" || result.rating === "easy",
+  ).length;
   const rate = total === 0 ? 0 : Math.round((remembered / total) * 100);
 
   return (

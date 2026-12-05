@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   BellRing,
   Bot,
+  Brain,
   Check,
   CloudCheck,
   Database,
@@ -9,11 +10,11 @@ import {
   Loader2,
   MonitorSmartphone,
   Palette,
-  Target,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { AiSection } from "./ai-section";
+import { EngineSection } from "./engine-section";
 import { toast } from "sonner";
 import type {
   AccentMode,
@@ -36,7 +37,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -48,7 +48,7 @@ import {
 
 const SECTIONS = [
   { id: "profile", label: "账户与目标", icon: UserRound },
-  { id: "goal", label: "学习节奏", icon: Target },
+  { id: "engine", label: "学习引擎", icon: Brain },
   { id: "reminder", label: "学习提醒", icon: BellRing },
   { id: "appearance", label: "外观与主题", icon: Palette },
   { id: "sync", label: "数据同步", icon: CloudCheck },
@@ -326,61 +326,6 @@ export function SettingsPage() {
             )}
           </section>
 
-          {/* 学习节奏 */}
-          <section id="goal" className="scroll-mt-4">
-            <SectionTitle
-              icon={Target}
-              title="学习节奏"
-              description="每日目标会直接影响计划里的任务量与建议难度"
-            />
-            {profile && (
-              <div className="space-y-4 rounded-md border border-line bg-surface p-4">
-                <div>
-                  <div className="flex items-baseline justify-between">
-                    <Label>每日学习时间</Label>
-                    <span className="font-mono text-2xs text-ink-soft">
-                      {profile.dailyMinutes} 分钟
-                    </span>
-                  </div>
-                  <Slider
-                    className="mt-2.5"
-                    value={[profile.dailyMinutes]}
-                    min={10}
-                    max={120}
-                    step={5}
-                    onValueChange={(next) =>
-                      setProfile({ ...profile, dailyMinutes: next[0] ?? profile.dailyMinutes })
-                    }
-                    aria-label="每日学习时间"
-                  />
-                </div>
-                <Separator />
-                <div>
-                  <div className="flex items-baseline justify-between">
-                    <Label>每周学习天数</Label>
-                    <span className="font-mono text-2xs text-ink-soft">
-                      {profile.weeklyDays} 天
-                    </span>
-                  </div>
-                  <Slider
-                    className="mt-2.5"
-                    value={[profile.weeklyDays]}
-                    min={1}
-                    max={7}
-                    step={1}
-                    onValueChange={(next) =>
-                      setProfile({ ...profile, weeklyDays: next[0] ?? profile.weeklyDays })
-                    }
-                    aria-label="每周学习天数"
-                  />
-                </div>
-                <Button size="sm" onClick={saveProfile} disabled={saving}>
-                  保存节奏
-                </Button>
-              </div>
-            )}
-          </section>
-
           {/* 提醒 */}
           <section id="reminder" className="scroll-mt-4">
             <SectionTitle icon={BellRing} title="学习提醒" description="桌面通知会在本地时间触发" />
@@ -622,6 +567,9 @@ export function SettingsPage() {
               )}
             </div>
           </section>
+
+          {/* 学习引擎：模型 / 方法 / 人设 */}
+          <EngineSection />
 
           {/* AI 集成 */}
           <AiSection />

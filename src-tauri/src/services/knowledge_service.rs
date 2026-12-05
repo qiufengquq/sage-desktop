@@ -12,8 +12,8 @@ use crate::algorithms::layout;
 use crate::database::now_iso;
 use crate::error::{AppError, AppResult};
 use crate::models::knowledge::{
-    to_json, EntityContent, GrammarPoint, IndexRow, KnowledgeFilter, KnowledgeGraph,
-    KnowledgeNode, KnowledgeSummary, Sentence, Vocabulary,
+    to_json, EntityContent, GrammarPoint, IndexRow, KnowledgeFilter, KnowledgeGraph, KnowledgeNode,
+    KnowledgeSummary, Sentence, Vocabulary,
 };
 use crate::models::state::EntityState;
 use crate::repositories::{entity_repository, state_repository};
@@ -44,7 +44,9 @@ pub fn list(conn: &Connection, filter: &KnowledgeFilter) -> AppResult<Vec<Knowle
         }
 
         let state = states.get(&row.id);
-        let current = state.map(|s| s.state.clone()).unwrap_or_else(|| "new".to_string());
+        let current = state
+            .map(|s| s.state.clone())
+            .unwrap_or_else(|| "new".to_string());
 
         if let Some(mastery) = &filter.mastery {
             if &current != mastery {
@@ -121,7 +123,9 @@ pub fn graph(conn: &Connection) -> AppResult<KnowledgeGraph> {
             sublabel: row.sublabel,
             difficulty: row.difficulty,
             mastery,
-            state: state.map(|s| s.state.clone()).unwrap_or_else(|| "new".to_string()),
+            state: state
+                .map(|s| s.state.clone())
+                .unwrap_or_else(|| "new".to_string()),
             x,
             y,
             weight: layout::node_weight(&row.kind, mastery),
@@ -138,8 +142,8 @@ pub fn graph(conn: &Connection) -> AppResult<KnowledgeGraph> {
 /* --------------------------------- 详情 ---------------------------------- */
 
 pub fn detail(conn: &Connection, id: &str) -> AppResult<Value> {
-    let content = entity_repository::entity_content(conn, id)?
-        .ok_or_else(|| AppError::not_found(id))?;
+    let content =
+        entity_repository::entity_content(conn, id)?.ok_or_else(|| AppError::not_found(id))?;
     let states = states(conn)?;
 
     match content {
@@ -151,7 +155,11 @@ pub fn detail(conn: &Connection, id: &str) -> AppResult<Value> {
             let sentence_ids = entity_repository::sentences_referencing(conn, &entity_id)?;
             let sentence_values = sentences(conn, &states, &sentence_ids)?;
 
-            let kind = if word.pos == "phrase" { "phrase" } else { "word" };
+            let kind = if word.pos == "phrase" {
+                "phrase"
+            } else {
+                "word"
+            };
             Ok(json!({
                 "kind": kind,
                 "word": to_json(&word),
@@ -222,7 +230,9 @@ fn summary_of(
     };
     let state = states.get(id);
     let mastery = state.map(|s| s.mastery).unwrap_or(0.0);
-    let current = state.map(|s| s.state.clone()).unwrap_or_else(|| "new".to_string());
+    let current = state
+        .map(|s| s.state.clone())
+        .unwrap_or_else(|| "new".to_string());
     let due_at = state.and_then(|s| s.due_at.clone());
 
     let summary = match content {
@@ -230,9 +240,17 @@ fn summary_of(
             apply_word_state(&mut word, state);
             KnowledgeSummary {
                 id: word.id.clone(),
-                kind: if word.pos == "phrase" { "phrase".into() } else { "word".into() },
+                kind: if word.pos == "phrase" {
+                    "phrase".into()
+                } else {
+                    "word".into()
+                },
                 primary: word.term.clone(),
-                secondary: word.meanings.first().map(|m| m.definition.clone()).unwrap_or_default(),
+                secondary: word
+                    .meanings
+                    .first()
+                    .map(|m| m.definition.clone())
+                    .unwrap_or_default(),
                 difficulty: word.difficulty,
                 mastery,
                 state: current,
@@ -394,16 +412,17 @@ mod tests {
     #[test]
     fn graph_matches_content_scale() {
         let db = seeded_db();
-        db.with_conn(|conn| graph(conn)).map(|graph| {
-            assert_eq!(graph.nodes.len(), 36);
-            assert_eq!(graph.edges.len(), 59, "与内容包的关系边数一致");
-            for node in &graph.nodes {
-                assert!((0.05..=0.95).contains(&node.x));
-                assert!((0.08..=0.92).contains(&node.y));
-                assert!(node.weight >= 1.0);
-            }
-        })
-        .expect("graph");
+        db.with_conn(graph)
+            .map(|graph| {
+                assert_eq!(graph.nodes.len(), 36);
+                assert_eq!(graph.edges.len(), 59, "与内容包的关系边数一致");
+                for node in &graph.nodes {
+                    assert!((0.05..=0.95).contains(&node.x));
+                    assert!((0.08..=0.92).contains(&node.y));
+                    assert!(node.weight >= 1.0);
+                }
+            })
+            .expect("graph");
     }
 
     #[test]

@@ -18,7 +18,10 @@ use crate::services::dashboard_service;
 fn local_bound(date: NaiveDate) -> String {
     date.and_hms_opt(0, 0, 0)
         .and_then(|naive| Local.from_local_datetime(&naive).single())
-        .map(|time| time.with_timezone(&Utc).to_rfc3339_opts(SecondsFormat::Millis, true))
+        .map(|time| {
+            time.with_timezone(&Utc)
+                .to_rfc3339_opts(SecondsFormat::Millis, true)
+        })
         .unwrap_or_else(|| format!("{}T00:00:00.000Z", date.format("%Y-%m-%d")))
 }
 
@@ -187,7 +190,11 @@ mod tests {
             user_repository::ensure_seeded(tx)?;
             assert_eq!(build(tx, 14, Local::now())?.daily.len(), 14);
             assert_eq!(build(tx, 30, Local::now())?.daily.len(), 30);
-            assert_eq!(build(tx, 99, Local::now())?.daily.len(), 7, "非法区间回落到 7 天");
+            assert_eq!(
+                build(tx, 99, Local::now())?.daily.len(),
+                7,
+                "非法区间回落到 7 天"
+            );
             Ok(())
         })
         .expect("ranges");

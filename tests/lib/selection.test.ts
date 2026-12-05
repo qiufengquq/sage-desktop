@@ -24,7 +24,9 @@ const DAY = 86400000;
 describe("取题策略", () => {
   it("题量不超过题库容量", () => {
     const pool = [exercise("a", 3)];
-    expect(selectExercises({ pool, count: 5, targetDifficulty: 3, seenAt: new Map(), now: NOW })).toHaveLength(1);
+    expect(
+      selectExercises({ pool, count: 5, targetDifficulty: 3, seenAt: new Map(), now: NOW }),
+    ).toHaveLength(1);
   });
 
   it("优先选择难度接近目标的题", () => {
@@ -56,8 +58,20 @@ describe("取题策略", () => {
 
   it("相同输入得到相同顺序（确定性）", () => {
     const pool = [exercise("a", 2), exercise("b", 2), exercise("c", 2)];
-    const first = selectExercises({ pool, count: 3, targetDifficulty: 2, seenAt: new Map(), now: NOW });
-    const second = selectExercises({ pool, count: 3, targetDifficulty: 2, seenAt: new Map(), now: NOW });
+    const first = selectExercises({
+      pool,
+      count: 3,
+      targetDifficulty: 2,
+      seenAt: new Map(),
+      now: NOW,
+    });
+    const second = selectExercises({
+      pool,
+      count: 3,
+      targetDifficulty: 2,
+      seenAt: new Map(),
+      now: NOW,
+    });
     expect(first.map((item) => item.id)).toEqual(second.map((item) => item.id));
   });
 });

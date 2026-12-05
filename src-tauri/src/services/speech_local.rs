@@ -215,9 +215,7 @@ fn ascii_staging_dir(app: &AppHandle, model_dir: &str) -> Option<PathBuf> {
     candidates.push(PathBuf::from(r"C:\ProgramData\Sage").join(model_dir));
     candidates.push(std::env::temp_dir().join("sage").join(model_dir));
 
-    candidates
-        .into_iter()
-        .find(|dir| is_ascii(dir))
+    candidates.into_iter().find(|dir| is_ascii(dir))
 }
 
 fn is_ascii(path: &Path) -> bool {

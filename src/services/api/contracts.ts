@@ -49,6 +49,12 @@ export const COMMANDS = {
   reviewQueue: "review_queue",
   reviewSubmit: "review_submit",
 
+  // 学习引擎（学习模型 / 学习方法 / AI 人设）
+  engineSnapshot: "engine_snapshot",
+  engineActivate: "engine_activate",
+  engineImport: "engine_import",
+  engineRemove: "engine_remove",
+
   // AI 练习草案（只编排知识库已有条目）
   practiceDraft: "practice_draft",
 
@@ -114,6 +120,10 @@ export const COMMAND_STATUS: Record<CommandName, CommandStatus> = {
   review_queue: "ready",
   review_submit: "ready",
   practice_draft: "ready",
+  engine_snapshot: "ready",
+  engine_activate: "ready",
+  engine_import: "ready",
+  engine_remove: "ready",
   speech_recognize: "ready",
   speech_local_status: "ready",
   speech_local_listen: "ready",

@@ -64,11 +64,12 @@ pub fn normalize(text: &str) -> String {
         if ch.is_ascii_alphanumeric() {
             out.push(ch.to_ascii_lowercase());
             last_space = false;
-        } else if ch.is_whitespace() || ch == '-' || ch == '\'' || ch == '’' {
-            if !last_space && !out.is_empty() {
-                out.push(' ');
-                last_space = true;
-            }
+        } else if (ch.is_whitespace() || ch == '-' || ch == '\'' || ch == '’')
+            && !last_space
+            && !out.is_empty()
+        {
+            out.push(' ');
+            last_space = true;
         }
     }
     out.trim().to_string()
@@ -242,7 +243,11 @@ pub fn phrase_similarity(heard: &str, term: &str) -> f64 {
     let heard_words: Vec<&str> = heard.split_whitespace().collect();
     let term_words: Vec<&str> = term.split_whitespace().collect();
     if heard_words.len() == term_words.len() && heard_words.len() > 1 {
-        let pairs: Vec<(&str, &str)> = heard_words.iter().copied().zip(term_words.iter().copied()).collect();
+        let pairs: Vec<(&str, &str)> = heard_words
+            .iter()
+            .copied()
+            .zip(term_words.iter().copied())
+            .collect();
         let total: f64 = pairs
             .iter()
             .map(|(left, right)| similarity(left, right))
@@ -386,7 +391,7 @@ pub fn correct(transcript: &str, candidates: &[CandidateRef<'_>]) -> Correction 
                     continue;
                 }
                 let score = final_score(phrase_similarity(&heard, candidate.term), candidate);
-                if score >= PHRASE_SCORE && phrase_hit.map_or(true, |(_, _, best)| score > best) {
+                if score >= PHRASE_SCORE && phrase_hit.is_none_or(|(_, _, best)| score > best) {
                     phrase_hit = Some((length, candidate, score));
                 }
             }
@@ -430,7 +435,7 @@ pub fn correct(transcript: &str, candidates: &[CandidateRef<'_>]) -> Correction 
         let mut best: Option<(&CandidateRef<'_>, f64)> = None;
         for candidate in &single_words {
             let score = final_score(similarity(&normalized_token, candidate.term), candidate);
-            if best.map_or(true, |(_, current)| score > current) {
+            if best.is_none_or(|(_, current)| score > current) {
                 best = Some((candidate, score));
             }
         }

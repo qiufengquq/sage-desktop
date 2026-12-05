@@ -14,9 +14,7 @@ use std::collections::HashSet;
 
 use crate::algorithms::ability::AbilityProfile;
 use crate::algorithms::util::{clamp, round1};
-use crate::models::plan::{
-    DifficultyAdjustment, PlanItem, PlanItemAction, WeeklyGoal,
-};
+use crate::models::plan::{DifficultyAdjustment, PlanItem, PlanItemAction, WeeklyGoal};
 
 pub struct PlannerInput<'a> {
     pub level: &'a str,
@@ -213,7 +211,11 @@ pub fn build_plan_core(input: &PlannerInput<'_>) -> PlanCore {
             "{}当前 {} 分，是六项能力中最低的一项（{}）。",
             weakest.label,
             weakest.score,
-            if weakest.confidence == "measured" { "测评结果" } else { "训练表现估算" }
+            if weakest.confidence == "measured" {
+                "测评结果"
+            } else {
+                "训练表现估算"
+            }
         ),
     });
 

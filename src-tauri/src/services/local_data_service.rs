@@ -37,7 +37,11 @@ mod tests {
     use rusqlite::params;
 
     fn count(conn: &Connection, table: &str) -> AppResult<i64> {
-        Ok(conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))?)
+        Ok(
+            conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })?,
+        )
     }
 
     #[test]

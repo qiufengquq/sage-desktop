@@ -38,7 +38,16 @@ describe("AI 服务商目录", () => {
   });
 
   it("覆盖主流国内外服务商", () => {
-    for (const id of ["deepseek", "minimax", "qwen", "moonshot", "zhipu", "openai", "anthropic", "gemini"]) {
+    for (const id of [
+      "deepseek",
+      "minimax",
+      "qwen",
+      "moonshot",
+      "zhipu",
+      "openai",
+      "anthropic",
+      "gemini",
+    ]) {
       expect(findProviderPreset(id), `目录缺少 ${id}`).toBeDefined();
     }
   });

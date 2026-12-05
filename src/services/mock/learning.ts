@@ -345,6 +345,12 @@ const RECORD_SEEDS: {
 export const learningRecords: LearningRecord[] = RECORD_SEEDS.map((seed, i) => {
   const date = addDays(new Date(), -seed.dayOffset);
   date.setHours(seed.hour, (i * 7) % 60, 0, 0);
+  // 种子记录代表"已经完成的训练"，不能落在未来：
+  // 凌晨启动时 dayOffset=0 的记录会被排到 20:00，晚于当前时间，
+  // 会让"最近记录"把真实的新训练挤到后面。
+  if (date.getTime() > Date.now()) {
+    date.setTime(Date.now() - (i + 1) * 60_000);
+  }
   return {
     id: `lr_${i + 1}`,
     activity: seed.activity,

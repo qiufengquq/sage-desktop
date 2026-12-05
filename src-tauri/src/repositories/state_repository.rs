@@ -9,7 +9,8 @@ use crate::database::now_iso;
 use crate::error::AppResult;
 use crate::models::state::EntityState;
 
-const COLUMNS: &str = "entity_id, kind, mastery, strength, state, review_count, lapse_count, ease, \
+const COLUMNS: &str =
+    "entity_id, kind, mastery, strength, state, review_count, lapse_count, ease, \
                        repetition, interval_days, due_at, last_reviewed_at, updated_at";
 
 pub fn load_all(conn: &Connection) -> AppResult<Vec<EntityState>> {
@@ -196,7 +197,11 @@ mod tests {
             let now = "2026-11-14T00:00:00.000Z";
             let items = due(tx, now, 10)?;
             let ids: Vec<&str> = items.iter().map(|s| s.entity_id.as_str()).collect();
-            assert_eq!(ids, vec!["w_early", "w_late"], "只返回到期项且按到期时间升序");
+            assert_eq!(
+                ids,
+                vec!["w_early", "w_late"],
+                "只返回到期项且按到期时间升序"
+            );
             assert_eq!(count_due(tx, now)?, 2);
             Ok(())
         })

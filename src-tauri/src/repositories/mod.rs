@@ -5,6 +5,7 @@
 
 pub mod ai_repository;
 pub mod assessment_repository;
+pub mod engine_repository;
 pub mod entity_repository;
 pub mod exercise_repository;
 pub mod mastery_repository;

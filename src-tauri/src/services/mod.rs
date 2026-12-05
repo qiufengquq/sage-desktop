@@ -4,6 +4,7 @@ pub mod analytics_service;
 pub mod answer_service;
 pub mod assessment_service;
 pub mod dashboard_service;
+pub mod engine_service;
 pub mod knowledge_service;
 pub mod local_data_service;
 pub mod plan_service;

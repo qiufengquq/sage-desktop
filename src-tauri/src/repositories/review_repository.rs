@@ -65,7 +65,10 @@ pub fn insert(conn: &Connection, log: &ReviewLogInsert<'_>) -> AppResult<()> {
 }
 
 /// 幂等键查询：同一 `submissionId` 只允许写一行
-pub fn find_by_submission(conn: &Connection, submission_id: &str) -> AppResult<Option<StoredReviewLog>> {
+pub fn find_by_submission(
+    conn: &Connection,
+    submission_id: &str,
+) -> AppResult<Option<StoredReviewLog>> {
     let mut stmt = conn.prepare(
         "SELECT entity_id, rating, next_due_at, next_interval_days, ease,
                 mastery_before, mastery_after, xp
@@ -93,5 +96,9 @@ pub fn count(conn: &Connection) -> AppResult<i64> {
 
 /// 复习获得的 XP 总量（等级由 `training_sessions.xp + review_logs.xp` 派生）
 pub fn total_xp(conn: &Connection) -> AppResult<i64> {
-    Ok(conn.query_row("SELECT COALESCE(SUM(xp), 0) FROM review_logs", [], |row| row.get(0))?)
+    Ok(
+        conn.query_row("SELECT COALESCE(SUM(xp), 0) FROM review_logs", [], |row| {
+            row.get(0)
+        })?,
+    )
 }

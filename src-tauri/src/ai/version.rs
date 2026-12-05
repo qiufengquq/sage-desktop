@@ -49,7 +49,10 @@ mod tests {
     #[test]
     fn injected_versions_are_real() {
         assert_eq!(CLIENT_VERSION, "1.0.1");
-        assert_ne!(INTELLIGENCE_VERSION, "unknown", "build.rs 没能从 Cargo.lock 读到 ai-core 版本");
+        assert_ne!(
+            INTELLIGENCE_VERSION, "unknown",
+            "build.rs 没能从 Cargo.lock 读到 ai-core 版本"
+        );
         assert_ne!(INTELLIGENCE_COMMIT, "unknown", "build.rs 没能解析出 commit");
         let sha = INTELLIGENCE_COMMIT.split('-').next().unwrap_or_default();
         assert!(
@@ -66,8 +69,14 @@ mod tests {
 
     #[test]
     fn short_commit_truncates_valid_hash() {
-        assert_eq!(short_commit("33be312c6949afa7f20051ec40fd520002ec5da6"), "33be312");
-        assert_eq!(short_commit("33be312c6949afa7f20051ec40fd520002ec5da6-dirty"), "33be312");
+        assert_eq!(
+            short_commit("33be312c6949afa7f20051ec40fd520002ec5da6"),
+            "33be312"
+        );
+        assert_eq!(
+            short_commit("33be312c6949afa7f20051ec40fd520002ec5da6-dirty"),
+            "33be312"
+        );
         assert_eq!(short_commit("unknown"), "unknown");
         assert_eq!(short_commit("workspace"), "workspace");
     }

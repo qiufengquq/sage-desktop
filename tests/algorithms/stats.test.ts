@@ -39,7 +39,10 @@ describe("学习统计聚合", () => {
     const daily = buildDailyStats({
       attempts: [
         trainingAttempt({ id: "a1", finishedAt: new Date(NOW.getTime() - 86400000).toISOString() }),
-        trainingAttempt({ id: "a2", finishedAt: new Date(NOW.getTime() - 2 * 86400000).toISOString() }),
+        trainingAttempt({
+          id: "a2",
+          finishedAt: new Date(NOW.getTime() - 2 * 86400000).toISOString(),
+        }),
       ],
       reviewLogs: [],
       days: 7,
@@ -55,7 +58,11 @@ describe("学习统计聚合", () => {
     const daily = buildDailyStats({
       attempts: [
         trainingAttempt({ id: "a1", minutes: 20 }),
-        trainingAttempt({ id: "a2", minutes: 5, finishedAt: new Date(NOW.getTime() - 86400000).toISOString() }),
+        trainingAttempt({
+          id: "a2",
+          minutes: 5,
+          finishedAt: new Date(NOW.getTime() - 86400000).toISOString(),
+        }),
       ],
       reviewLogs: [],
       days: 7,

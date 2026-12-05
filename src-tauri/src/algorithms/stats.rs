@@ -339,7 +339,10 @@ pub fn mastery_trend(
 
     let series: Vec<i64> = if kind == "speaking" {
         let mut by_day: HashMap<String, (i64, i64)> = HashMap::new();
-        for attempt in attempts.iter().filter(|attempt| attempt.track == "speaking") {
+        for attempt in attempts
+            .iter()
+            .filter(|attempt| attempt.track == "speaking")
+        {
             let Some(key) = date_in(&attempt.finished_at, offset_minutes).map(iso_date) else {
                 continue;
             };
@@ -372,8 +375,8 @@ pub fn mastery_trend(
         let current = if relevant.is_empty() {
             0
         } else {
-            (relevant.iter().map(|state| state.mastery).sum::<f64>() / relevant.len() as f64).round()
-                as i64
+            (relevant.iter().map(|state| state.mastery).sum::<f64>() / relevant.len() as f64)
+                .round() as i64
         };
 
         let mut delta_by_day: HashMap<String, f64> = HashMap::new();

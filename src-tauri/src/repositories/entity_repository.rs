@@ -112,7 +112,9 @@ pub fn related_ids(conn: &Connection, entity_id: &str, relation: &str) -> AppRes
         "SELECT target_id FROM knowledge_relations
           WHERE source_id = ?1 AND relation = ?2 ORDER BY id",
     )?;
-    let rows = stmt.query_map(rusqlite::params![entity_id, relation], |row| row.get::<_, String>(0))?;
+    let rows = stmt.query_map(rusqlite::params![entity_id, relation], |row| {
+        row.get::<_, String>(0)
+    })?;
     let mut result = Vec::new();
     for row in rows {
         result.push(row?);
@@ -157,7 +159,9 @@ pub fn related_ids_of_kind(
 
 pub fn entity_content(conn: &Connection, id: &str) -> AppResult<Option<EntityContent>> {
     let kind: Option<String> = conn
-        .query_row("SELECT kind FROM entities WHERE id = ?1", [id], |row| row.get(0))
+        .query_row("SELECT kind FROM entities WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
         .ok();
 
     match kind.as_deref() {
@@ -272,8 +276,17 @@ pub fn grammar(conn: &Connection, id: &str) -> AppResult<Option<GrammarPoint>> {
         )
         .ok();
 
-    let Some((entity_id, title, title_en, category, summary, structure, explanation, difficulty, level)) =
-        head
+    let Some((
+        entity_id,
+        title,
+        title_en,
+        category,
+        summary,
+        structure,
+        explanation,
+        difficulty,
+        level,
+    )) = head
     else {
         return Ok(None);
     };
@@ -391,7 +404,9 @@ pub fn sentences_referencing(conn: &Connection, entity_id: &str) -> AppResult<Ve
 /// 一次性取出所有实体的 id → kind，用于关系与邻居的批量解析
 pub fn entity_kinds(conn: &Connection) -> AppResult<HashMap<String, String>> {
     let mut stmt = conn.prepare("SELECT id, kind FROM entities")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
     let mut map = HashMap::new();
     for row in rows {
         let (id, kind) = row?;

@@ -9,7 +9,9 @@ use rusqlite::Connection;
 use serde_json::Value as Json;
 
 use crate::error::AppResult;
-use crate::models::exercise::{Exercise, ExerciseAnswer, ExerciseResult, KindScore, TrainingSession};
+use crate::models::exercise::{
+    Exercise, ExerciseAnswer, ExerciseResult, KindScore, TrainingSession,
+};
 
 #[derive(Debug, Clone)]
 pub struct SnapshotRow {
@@ -18,7 +20,11 @@ pub struct SnapshotRow {
     pub consumed_at: Option<String>,
 }
 
-pub fn insert_snapshot(conn: &Connection, session: &TrainingSession, difficulty: i64) -> AppResult<()> {
+pub fn insert_snapshot(
+    conn: &Connection,
+    session: &TrainingSession,
+    difficulty: i64,
+) -> AppResult<()> {
     let exercises_json = serde_json::to_string(&session.exercises)
         .map_err(|e| crate::error::AppError::internal(format!("题目快照序列化失败：{e}")))?;
     let entities_json = serde_json::to_string(&session.target_entity_ids)
@@ -157,7 +163,11 @@ pub fn insert_session(conn: &Connection, attempt: &AttemptInsert<'_>) -> AppResu
     Ok(())
 }
 
-pub fn insert_answer(conn: &Connection, session_id: &str, answer: &ExerciseAnswer) -> AppResult<()> {
+pub fn insert_answer(
+    conn: &Connection,
+    session_id: &str,
+    answer: &ExerciseAnswer,
+) -> AppResult<()> {
     conn.execute(
         "INSERT INTO training_answers
            (session_id, exercise_id, value_json, correct, partial_score, elapsed_ms)
@@ -182,7 +192,11 @@ pub fn insert_kind_score(conn: &Connection, session_id: &str, score: &KindScore)
     Ok(())
 }
 
-pub fn insert_session_entity(conn: &Connection, session_id: &str, entity_id: &str) -> AppResult<()> {
+pub fn insert_session_entity(
+    conn: &Connection,
+    session_id: &str,
+    entity_id: &str,
+) -> AppResult<()> {
     conn.execute(
         "INSERT OR IGNORE INTO training_session_entities(session_id, entity_id) VALUES (?1, ?2)",
         rusqlite::params![session_id, entity_id],
@@ -216,7 +230,8 @@ pub fn find_result_by_submission(
         )
         .ok();
 
-    let Some((id, session_id, track, score, max_score, accuracy, duration_ms, xp, finished_at)) = head
+    let Some((id, session_id, track, score, max_score, accuracy, duration_ms, xp, finished_at)) =
+        head
     else {
         return Ok(None);
     };
@@ -281,7 +296,9 @@ pub fn find_result_by_submission(
 
 /// 累计训练经验（首页 XP 用）
 pub fn total_xp(conn: &Connection) -> AppResult<i64> {
-    Ok(conn.query_row("SELECT COALESCE(SUM(xp), 0) FROM training_sessions", [], |row| {
-        row.get(0)
-    })?)
+    Ok(conn.query_row(
+        "SELECT COALESCE(SUM(xp), 0) FROM training_sessions",
+        [],
+        |row| row.get(0),
+    )?)
 }

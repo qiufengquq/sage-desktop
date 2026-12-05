@@ -16,7 +16,9 @@ use crate::models::review::{
     ReviewCard, ReviewPreview, ReviewQueueItem, ReviewQueuePayload, ReviewSubmitResult,
 };
 use crate::models::state::EntityState;
-use crate::repositories::{entity_repository, mastery_repository, review_repository, state_repository};
+use crate::repositories::{
+    entity_repository, mastery_repository, review_repository, state_repository,
+};
 use crate::services::state_updater;
 
 /// 自评 → 判分表现（与 `learning-db.ts` 的 `partialOf` 一致）
@@ -292,24 +294,14 @@ pub fn submit(
     };
 
     let difficulty = difficulty_of(tx, entity_id)?;
-    let outcome = state_updater::apply_review(
-        &state,
-        rating,
-        partial_for(rating),
-        difficulty,
-        now_ms,
-        &at,
-    );
+    let outcome =
+        state_updater::apply_review(&state, rating, partial_for(rating), difficulty, now_ms, &at);
 
     state_repository::upsert(tx, &outcome.next)?;
 
     let log_id = format!("rl_{now_ms}_{entity_id}");
     let review_xp = xp::xp_for_review(rating);
-    let next_due_at = outcome
-        .next
-        .due_at
-        .clone()
-        .unwrap_or_else(|| at.clone());
+    let next_due_at = outcome.next.due_at.clone().unwrap_or_else(|| at.clone());
 
     review_repository::insert(
         tx,
@@ -359,9 +351,11 @@ pub fn submit(
 
 fn difficulty_of(conn: &Connection, entity_id: &str) -> AppResult<i64> {
     let difficulty: Option<i64> = conn
-        .query_row("SELECT difficulty FROM entities WHERE id = ?1", [entity_id], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT difficulty FROM entities WHERE id = ?1",
+            [entity_id],
+            |row| row.get(0),
+        )
         .ok();
     Ok(difficulty.unwrap_or(3).clamp(1, 5))
 }
@@ -419,9 +413,7 @@ mod tests {
         let entity_id = first_entity(&db, "word");
         make_due(&db, &entity_id);
 
-        let payload = db
-            .with_conn(|conn| queue(conn, 20))
-            .expect("queue");
+        let payload = db.with_conn(|conn| queue(conn, 20)).expect("queue");
 
         assert!(payload.due_count >= 1);
         let card = payload
@@ -469,9 +461,15 @@ mod tests {
             .expect("submit");
 
         assert_eq!(result.rating, "good");
-        assert!(result.mastery_after > result.mastery_before, "认识应提升掌握度");
+        assert!(
+            result.mastery_after > result.mastery_before,
+            "认识应提升掌握度"
+        );
         assert_eq!(result.xp, xp::xp_for_review(srs::Rating::Good));
-        assert_ne!(result.next_due_at, "2026-01-01T00:00:00.000Z", "必须重新排期");
+        assert_ne!(
+            result.next_due_at, "2026-01-01T00:00:00.000Z",
+            "必须重新排期"
+        );
 
         db.with_conn(|conn| {
             let logs: i64 =
@@ -548,7 +546,10 @@ mod tests {
             .expect("submit");
 
         assert_eq!(result.interval_days, 0, "忘记后回到重学阶段");
-        assert!(result.mastery_after < result.mastery_before, "忘记必须下调掌握度");
+        assert!(
+            result.mastery_after < result.mastery_before,
+            "忘记必须下调掌握度"
+        );
 
         db.with_conn(|conn| {
             let state = state_repository::find(conn, &entity_id)?.expect("状态行");

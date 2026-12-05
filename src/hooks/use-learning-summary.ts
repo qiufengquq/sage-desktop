@@ -3,6 +3,7 @@ import { useLearningStore } from "@/stores/learning-store";
 import { buildDailyStats, computeStreak } from "@/lib/algorithms/stats";
 import { offsetMinutesForTimeZone } from "@/lib/date";
 import { dueItems } from "@/services/data/selectors";
+import { effectiveProfile } from "@/services/data/engine-profile";
 
 /**
  * 全局摘要（连续天数、到期复习数、今日进度）。
@@ -25,7 +26,7 @@ export function useLearningSummary() {
       streak: computeStreak(daily),
       dueCount: dueItems(db, now).length,
       todayMinutes: daily[daily.length - 1]?.minutes ?? 0,
-      goalMinutes: db.profile.dailyMinutes,
+      goalMinutes: effectiveProfile(db).dailyMinutes,
       profile: db.profile,
     };
   }, [db]);

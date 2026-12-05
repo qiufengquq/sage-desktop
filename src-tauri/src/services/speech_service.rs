@@ -1,10 +1,12 @@
 //! 语音识别结果的本地点评与纠正。
 //!
 //! 识别引擎（内置离线模型）只负责给出原始文本；这里再结合：
-//!   - 文本规范化（分段识别拼接的断词、口吃重复、中英夹用空格）；
-//!   - 本地发音词库（`speech_lexicon`，来源仅 vocabulary）；
-//!   - 当前页面传入的上下文实体（练习草案 / 正在学习的词）；
-//!   - 到期复习状态；
+//!
+//! - 文本规范化（分段识别拼接的断词、口吃重复、中英夹用空格）；
+//! - 本地发音词库（`speech_lexicon`，来源仅 vocabulary）；
+//! - 当前页面传入的上下文实体（练习草案 / 正在学习的词）；
+//! - 到期复习状态；
+//!
 //! 做音近匹配与向量检索，把"发音不标准"的口语纠正成词库里的词。
 
 use std::collections::HashSet;
@@ -119,7 +121,10 @@ pub fn recognize(
             conn,
             transcript,
             &correction.text,
-            correction.matches.first().map(|item| item.entity_id.as_str()),
+            correction
+                .matches
+                .first()
+                .map(|item| item.entity_id.as_str()),
         )?;
     }
 
@@ -200,28 +205,30 @@ mod tests {
     fn correction_is_persisted_for_future_personalization() {
         let db = seeded();
         db.with_tx(|tx| {
-                // 取一个长单词，模拟"尾音吞掉"的口音
-                let term: String = tx.query_row(
-                    "SELECT v.term FROM vocabulary v JOIN entities e ON e.id = v.entity_id
+            // 取一个长单词，模拟"尾音吞掉"的口音
+            let term: String = tx.query_row(
+                "SELECT v.term FROM vocabulary v JOIN entities e ON e.id = v.entity_id
                       WHERE e.deprecated_at IS NULL AND length(v.term) >= 6
                         AND v.term NOT LIKE '% %'
                       ORDER BY length(v.term) DESC LIMIT 1",
-                    [],
-                    |row| row.get(0),
-                )?;
-                let mut chars = term.chars();
-                chars.next_back();
-                let heard: String = chars.collect();
-                let raw = format!("the {heard} is here");
-                let view = recognize(tx, &raw, &[], None)?;
-                assert_ne!(view.corrected_text, raw, "吞音后应能用词库补全");
-                assert!(!view.matches.is_empty());
+                [],
+                |row| row.get(0),
+            )?;
+            let mut chars = term.chars();
+            chars.next_back();
+            let heard: String = chars.collect();
+            let raw = format!("the {heard} is here");
+            let view = recognize(tx, &raw, &[], None)?;
+            assert_ne!(view.corrected_text, raw, "吞音后应能用词库补全");
+            assert!(!view.matches.is_empty());
 
-                let count: i64 =
-                    tx.query_row("SELECT COUNT(*) FROM speech_corrections", [], |row| row.get(0))?;
-                assert!(count >= 1, "纠正样本应落库");
-                Ok::<_, AppError>(())
-            })
-            .expect("recognize");
+            let count: i64 =
+                tx.query_row("SELECT COUNT(*) FROM speech_corrections", [], |row| {
+                    row.get(0)
+                })?;
+            assert!(count >= 1, "纠正样本应落库");
+            Ok::<_, AppError>(())
+        })
+        .expect("recognize");
     }
 }

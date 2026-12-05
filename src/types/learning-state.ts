@@ -2,6 +2,7 @@ import type { ExerciseAnswer, ExerciseKind, KindScore, TrainingTrack } from "./e
 import type { AppSettings, UserProfile } from "./user";
 import type { Difficulty, MasteryState } from "./vocabulary";
 import type { StudyPlan } from "./plan";
+import type { EngineState } from "./engine";
 
 /**
  * 统一的业务数据模型。
@@ -151,6 +152,8 @@ export interface LearningDb {
   schemaVersion: number;
   profile: UserProfile;
   settings: AppSettings;
+  /** 学习引擎：学习模型 / 学习方法 / AI 人设的集合与当前选择 */
+  engine: EngineState;
   entityStates: Record<string, EntityState>;
   trainingAttempts: TrainingAttempt[];
   assessmentAttempts: AssessmentAttempt[];

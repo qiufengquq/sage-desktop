@@ -21,6 +21,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::plan::*;
 use crate::models::state::EntityState;
 use crate::repositories::{assessment_repository, state_repository, user_repository};
+use crate::services::engine_service;
 
 const MODEL: &str = "sage-planner-v1 (rule-based)";
 
@@ -41,7 +42,10 @@ fn parse_utc(value: &str) -> Option<DateTime<Utc>> {
 fn local_bound(date: NaiveDate) -> String {
     date.and_hms_opt(0, 0, 0)
         .and_then(|naive| Local.from_local_datetime(&naive).single())
-        .map(|time| time.with_timezone(&Utc).to_rfc3339_opts(SecondsFormat::Millis, true))
+        .map(|time| {
+            time.with_timezone(&Utc)
+                .to_rfc3339_opts(SecondsFormat::Millis, true)
+        })
         .unwrap_or_else(|| format!("{}T00:00:00.000Z", iso_date(date)))
 }
 
@@ -64,7 +68,12 @@ struct PlanInputs {
 }
 
 fn collect_inputs(conn: &Connection, now: DateTime<Local>) -> AppResult<PlanInputs> {
-    let profile = user_repository::profile_get(conn)?;
+    let mut profile = user_repository::profile_get(conn)?;
+    // 每日预算以当前学习模型为准：设置页已移除独立的"学习节奏"入口，
+    // profile 里的值只在模型缺失时作为回退。
+    if let Some(minutes) = engine_service::effective_daily_minutes(conn)? {
+        profile.daily_minutes = minutes;
+    }
     let states = state_repository::load_all(conn)?;
     let assessments = assessment_repository::assessment_summaries(conn)?;
     let now_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
@@ -97,9 +106,8 @@ fn collect_inputs(conn: &Connection, now: DateTime<Local>) -> AppResult<PlanInpu
     let mut weekly_minutes = 0i64;
     let mut active_dates: HashSet<NaiveDate> = HashSet::new();
 
-    let mut session_stmt = conn.prepare(
-        "SELECT minutes, finished_at FROM training_sessions WHERE finished_at >= ?1",
-    )?;
+    let mut session_stmt =
+        conn.prepare("SELECT minutes, finished_at FROM training_sessions WHERE finished_at >= ?1")?;
     let sessions = session_stmt
         .query_map([&week_bound], |row| {
             Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
@@ -181,10 +189,7 @@ fn ability_of(inputs: &PlanInputs, now_iso: &str) -> AbilityProfile {
 
 /* --------------------------------- 生成规则 -------------------------------- */
 
-fn build_advice(
-    inputs: &PlanInputs,
-    weakest: &WeakestAxis,
-) -> Vec<PlanAdvice> {
+fn build_advice(inputs: &PlanInputs, weakest: &WeakestAxis) -> Vec<PlanAdvice> {
     if inputs.states.is_empty() {
         return Vec::new();
     }
@@ -418,7 +423,11 @@ fn persist(conn: &Connection, plan: &StudyPlan, reason: &str) -> AppResult<()> {
             plan.difficulty.current,
             plan.difficulty.suggested,
             plan.difficulty.reason,
-            if plan.difficulty.requires_confirmation { 1 } else { 0 },
+            if plan.difficulty.requires_confirmation {
+                1
+            } else {
+                0
+            },
             override_value,
         ],
     )?;
@@ -543,9 +552,8 @@ fn load_active(conn: &Connection, now: DateTime<Local>) -> AppResult<Option<Stud
         return Ok(None);
     };
 
-    let mut day_stmt = conn.prepare(
-        "SELECT id, date, focus FROM plan_days WHERE plan_id = ?1 ORDER BY date",
-    )?;
+    let mut day_stmt =
+        conn.prepare("SELECT id, date, focus FROM plan_days WHERE plan_id = ?1 ORDER BY date")?;
     let days = day_stmt
         .query_map([&plan_id], |row| {
             Ok((
@@ -843,13 +851,20 @@ mod tests {
             let first = plan.today.items[0].clone();
             assert!(!first.done);
             let items = toggle_item(tx, &first.id, now)?;
-            let updated = items.iter().find(|item| item.id == first.id).expect("找到计划项");
+            let updated = items
+                .iter()
+                .find(|item| item.id == first.id)
+                .expect("找到计划项");
             assert!(updated.done);
             assert_eq!(updated.status, "done");
 
             let reloaded = get_plan(tx, now)?;
             assert!(
-                reloaded.today.items.iter().any(|item| item.id == first.id && item.done),
+                reloaded
+                    .today
+                    .items
+                    .iter()
+                    .any(|item| item.id == first.id && item.done),
                 "勾选状态必须落库"
             );
             assert_eq!(reloaded.completion.done, 1);

@@ -14,7 +14,7 @@ use crate::error::AppResult;
 use crate::models::dashboard::*;
 use crate::models::state::EntityState;
 use crate::repositories::{exercise_repository, state_repository, user_repository};
-use crate::services::plan_service;
+use crate::services::{engine_service, plan_service};
 
 fn iso_date(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()
@@ -29,12 +29,19 @@ fn parse_utc(value: &str) -> Option<DateTime<Utc>> {
 fn local_bound(date: NaiveDate) -> String {
     date.and_hms_opt(0, 0, 0)
         .and_then(|naive| Local.from_local_datetime(&naive).single())
-        .map(|time| time.with_timezone(&Utc).to_rfc3339_opts(SecondsFormat::Millis, true))
+        .map(|time| {
+            time.with_timezone(&Utc)
+                .to_rfc3339_opts(SecondsFormat::Millis, true)
+        })
         .unwrap_or_else(|| format!("{}T00:00:00.000Z", iso_date(date)))
 }
 
 /// 最近 N 天的每日事实；没有记录的日期补 0，不插值
-pub fn daily_stats(conn: &Connection, days: i64, now: DateTime<Local>) -> AppResult<Vec<DailyStat>> {
+pub fn daily_stats(
+    conn: &Connection,
+    days: i64,
+    now: DateTime<Local>,
+) -> AppResult<Vec<DailyStat>> {
     let today = now.date_naive();
     let first = today - Duration::days(days - 1);
     let since = local_bound(first);
@@ -81,7 +88,9 @@ pub fn daily_stats(conn: &Connection, days: i64, now: DateTime<Local>) -> AppRes
         .collect::<Result<Vec<_>, _>>()?;
 
     let offset = now.offset().local_minus_utc() / 60;
-    Ok(stats::build_daily_stats(&attempts, &reviews, days, today, offset))
+    Ok(stats::build_daily_stats(
+        &attempts, &reviews, days, today, offset,
+    ))
 }
 
 /// 连续学习天数：今天还没开始不算断签（与前端 `computeStreak` 一致）
@@ -242,6 +251,9 @@ fn recent_assessments(conn: &Connection, limit: i64) -> AppResult<Vec<LearningRe
 pub fn build(conn: &Connection, now: DateTime<Local>) -> AppResult<DashboardData> {
     let plan = plan_service::get_plan(conn, now)?;
     let profile = user_repository::profile_get(conn)?;
+    // 今日目标分钟数同样以当前学习模型为准
+    let goal_minutes =
+        engine_service::effective_daily_minutes(conn)?.unwrap_or(profile.daily_minutes);
     let daily = daily_stats(conn, 30, now)?;
     let states = state_repository::load_all(conn)?;
 
@@ -271,7 +283,7 @@ pub fn build(conn: &Connection, now: DateTime<Local>) -> AppResult<DashboardData
     let snapshot = DashboardSnapshot {
         today: TodayStats {
             minutes: today.minutes,
-            goal_minutes: profile.daily_minutes,
+            goal_minutes,
             items: today.items,
             accuracy: if today.items == 0 {
                 0

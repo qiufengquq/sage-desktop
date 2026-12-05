@@ -46,9 +46,7 @@ impl AppError {
     pub fn database_too_new(db_version: i64, code_version: i64) -> Self {
         Self::new(
             "database_too_new",
-            format!(
-                "本地数据库版本（{db_version}）高于当前程序（{code_version}），请先升级 Sage"
-            ),
+            format!("本地数据库版本（{db_version}）高于当前程序（{code_version}），请先升级 Sage"),
         )
     }
 
@@ -78,10 +76,9 @@ impl From<rusqlite::Error> for AppError {
             SqliteFailure(inner, message) => {
                 let text = message.unwrap_or_else(|| format!("{:?}", inner.code));
                 match inner.code {
-                    ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked => Self::new(
-                        "unavailable",
-                        "本地数据库正忙，请稍后重试",
-                    ),
+                    ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked => {
+                        Self::new("unavailable", "本地数据库正忙，请稍后重试")
+                    }
                     ErrorCode::ConstraintViolation => {
                         Self::new("invalid_argument", format!("数据校验未通过：{text}"))
                     }
@@ -95,8 +92,6 @@ impl From<rusqlite::Error> for AppError {
         }
     }
 }
-
-
 
 impl Serialize for AppError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>

@@ -276,8 +276,7 @@ export function masteryTrendOf(input: {
   } else {
     const kinds = TREND_KIND_MAP[input.kind];
     const relevant = Object.values(input.states).filter((s) => kinds.includes(s.kind));
-    const current =
-      relevant.length === 0 ? 0 : Math.round(average(relevant.map((s) => s.mastery)));
+    const current = relevant.length === 0 ? 0 : Math.round(average(relevant.map((s) => s.mastery)));
 
     const deltaByDay = new Map<string, number>();
     for (const event of input.events) {

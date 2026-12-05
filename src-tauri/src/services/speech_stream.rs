@@ -21,10 +21,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use sherpa_rs_sys::{
-    SherpaOnnxCreateOnlineRecognizer, SherpaOnnxCreateOnlineStream,
-    SherpaOnnxDecodeOnlineStream, SherpaOnnxDestroyOnlineRecognizer,
-    SherpaOnnxDestroyOnlineRecognizerResult, SherpaOnnxDestroyOnlineStream,
-    SherpaOnnxGetOnlineStreamResult, SherpaOnnxIsOnlineStreamReady,
+    SherpaOnnxCreateOnlineRecognizer, SherpaOnnxCreateOnlineStream, SherpaOnnxDecodeOnlineStream,
+    SherpaOnnxDestroyOnlineRecognizer, SherpaOnnxDestroyOnlineRecognizerResult,
+    SherpaOnnxDestroyOnlineStream, SherpaOnnxGetOnlineStreamResult, SherpaOnnxIsOnlineStreamReady,
     SherpaOnnxOnlineRecognizer, SherpaOnnxOnlineRecognizerConfig, SherpaOnnxOnlineStream,
     SherpaOnnxOnlineStreamAcceptWaveform, SherpaOnnxOnlineStreamInputFinished,
 };
@@ -73,11 +72,7 @@ impl Drop for Engine {
 
 impl Engine {
     /// `bpe` 用于把热词切成模型 token；`hotwords` 为空时按原来的贪心解码。
-    fn create(
-        paths: &[PathBuf],
-        bpe_path: Option<&Path>,
-        hotwords: &[String],
-    ) -> AppResult<Self> {
+    fn create(paths: &[PathBuf], bpe_path: Option<&Path>, hotwords: &[String]) -> AppResult<Self> {
         let encoder = c_string(&paths[0])?;
         let decoder = c_string(&paths[1])?;
         let joiner = c_string(&paths[2])?;
@@ -141,20 +136,23 @@ impl Engine {
 
         Ok(Self {
             recognizer,
-            key: engine_key(paths, bpe_path, &hotwords_text),
+            key: engine_key(paths, bpe_path, hotwords),
         })
     }
 }
 
-/// 识别器缓存指纹：模型位置或热词内容变化时重建
-fn engine_key(paths: &[PathBuf], bpe: Option<&Path>, hotwords: &Option<CString>) -> String {
+/// 识别器缓存指纹：模型位置或热词**集合**变化时重建。
+///
+/// 热词按排序后的内容参与哈希：热词表本身按使用频次排序，一次纠错就会
+/// 改变顺序，若把顺序计入指纹会导致每次录音都重新加载模型（1–2 秒）。
+fn engine_key(paths: &[PathBuf], bpe: Option<&Path>, hotwords: &[String]) -> String {
     let mut hasher = DefaultHasher::new();
     paths.hash(&mut hasher);
     bpe.map(|path| path.to_string_lossy().into_owned())
         .hash(&mut hasher);
-    if let Some(value) = hotwords {
-        value.to_bytes().hash(&mut hasher);
-    }
+    let mut sorted = hotwords.to_vec();
+    sorted.sort();
+    sorted.hash(&mut hasher);
     format!("{:x}", hasher.finish())
 }
 
@@ -194,17 +192,16 @@ pub fn start(app: &AppHandle) -> AppResult<()> {
     let (paths, bpe) = model_files(app)
         .ok_or_else(|| AppError::new("unavailable", "流式语音模型不可用，请重新安装应用"))?;
     let hotwords = hotwords_of(app);
-    let hotwords_text = if hotwords.is_empty() {
-        None
-    } else {
-        Some(
-            CString::new(hotwords.join("\n"))
-                .map_err(|_| AppError::internal("热词内容不合法"))?,
-        )
-    };
-    let key = engine_key(&paths, bpe.as_deref(), &hotwords_text);
+    let key = engine_key(&paths, bpe.as_deref(), &hotwords);
 
     let mut session = session()?;
+
+    // 先释放旧音频流，再替换识别器：stream 由 recognizer 创建，
+    // 反过来会先销毁模型、再销毁依赖它的流（use-after-free）。
+    if let Some(stream) = session.stream.take() {
+        unsafe { SherpaOnnxDestroyOnlineStream(stream) };
+    }
+
     if session
         .engine
         .as_ref()
@@ -212,10 +209,6 @@ pub fn start(app: &AppHandle) -> AppResult<()> {
         .unwrap_or(true)
     {
         session.engine = Some(Engine::create(&paths, bpe.as_deref(), &hotwords)?);
-    }
-
-    if let Some(stream) = session.stream.take() {
-        unsafe { SherpaOnnxDestroyOnlineStream(stream) };
     }
 
     let recognizer = session
@@ -434,8 +427,7 @@ mod tests {
         } else {
             Vec::new()
         };
-        let engine =
-            Engine::create(&paths, bpe.as_deref(), &hotwords).expect("流式模型应可加载");
+        let engine = Engine::create(&paths, bpe.as_deref(), &hotwords).expect("流式模型应可加载");
 
         unsafe {
             let stream = SherpaOnnxCreateOnlineStream(engine.recognizer);

@@ -47,8 +47,16 @@ pub fn save(data_dir: &Path, keys: &BTreeMap<String, String>) -> AppResult<()> {
 
     let raw = serde_json::to_string_pretty(keys)
         .map_err(|err| AppError::internal(format!("序列化 AI 凭据失败：{err}")))?;
-    fs::write(&path, raw)
+
+    // 先写临时文件再原子替换：中途崩溃不会留下半截 JSON，
+    // 否则下次启动会把整份密钥读坏。
+    let temp = path.with_extension("json.tmp");
+    fs::write(&temp, raw)
         .map_err(|err| AppError::internal(format!("写入 AI 凭据文件失败：{err}")))?;
+    fs::rename(&temp, &path).map_err(|err| {
+        let _ = fs::remove_file(&temp);
+        AppError::internal(format!("替换 AI 凭据文件失败：{err}"))
+    })?;
     Ok(())
 }
 
@@ -92,11 +100,18 @@ mod tests {
 
     #[test]
     fn apply_writes_updates_and_removes() {
-        let dir = std::env::temp_dir().join(format!("sage-ai-secrets-apply-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("sage-ai-secrets-apply-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
 
         assert!(apply(&dir, "deepseek", Some("sk-test")).expect("insert"));
-        assert_eq!(load(&dir).expect("load").get("deepseek").map(String::as_str), Some("sk-test"));
+        assert_eq!(
+            load(&dir)
+                .expect("load")
+                .get("deepseek")
+                .map(String::as_str),
+            Some("sk-test")
+        );
 
         // 空串表示删除
         assert!(!apply(&dir, "deepseek", Some("   ")).expect("clear"));

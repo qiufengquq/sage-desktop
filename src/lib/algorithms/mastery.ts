@@ -150,11 +150,7 @@ export function updateMastery(input: MasteryInput): MasteryUpdate {
   const lapseCount = snapshot.lapseCount + (partial < MASTERY_PARAMS.failureThreshold ? 1 : 0);
 
   const decayedStrength = decayStrength(snapshot, now);
-  const strength = clamp(
-    decayedStrength * 0.7 + partial * 0.3,
-    0,
-    1,
-  );
+  const strength = clamp(decayedStrength * 0.7 + partial * 0.3, 0, 1);
 
   // 因子拆解：先算"纯难度贡献"，剩下的归因给作答表现
   const withoutDifficulty = clamp(decayed + rate * (baseTarget - decayed), 0, 100);

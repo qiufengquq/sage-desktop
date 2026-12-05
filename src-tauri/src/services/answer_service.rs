@@ -103,9 +103,13 @@ mod tests {
         // 下发形态不含答案，正确答案只能从服务端快照读取（这正是本次改动的目的）
         let first = session.exercises.first().cloned().expect("有题");
         assert!(
-            first.payload().get("options").and_then(|v| v.as_array()).is_some_and(|options| {
-                options.iter().all(|option| option.get("correct").is_none())
-            }),
+            first
+                .payload()
+                .get("options")
+                .and_then(|v| v.as_array())
+                .is_some_and(|options| {
+                    options.iter().all(|option| option.get("correct").is_none())
+                }),
             "下发题目不应包含 correct 标记"
         );
 
@@ -123,9 +127,9 @@ mod tests {
                 options
                     .as_array()
                     .and_then(|items| {
-                        items
-                            .iter()
-                            .find(|option| option.get("correct").and_then(|v| v.as_bool()) == Some(true))
+                        items.iter().find(|option| {
+                            option.get("correct").and_then(|v| v.as_bool()) == Some(true)
+                        })
                     })
                     .and_then(|option| option.get("id").cloned())
             })
@@ -149,9 +153,8 @@ mod tests {
         let db = db();
         let session = start_session(&db);
 
-        let outcome = db.with_conn(|conn| {
-            check_training(conn, &session.id, "ex_not_in_session", &json!("a"))
-        });
+        let outcome = db
+            .with_conn(|conn| check_training(conn, &session.id, "ex_not_in_session", &json!("a")));
         assert!(outcome.is_err(), "不允许对会话外的题目发问");
     }
 
@@ -159,7 +162,10 @@ mod tests {
         let payload = exercise.payload();
         assert!(payload.get("answer").is_none(), "{kind} 下发了 answer");
         assert!(payload.get("pairs").is_none(), "{kind} 下发了 pairs");
-        assert!(payload.get("references").is_none(), "{kind} 下发了 references");
+        assert!(
+            payload.get("references").is_none(),
+            "{kind} 下发了 references"
+        );
 
         if let Some(options) = payload.get("options").and_then(Json::as_array) {
             assert!(

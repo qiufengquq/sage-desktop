@@ -40,7 +40,11 @@ export function ReviewCardView({
         </span>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="font-mono">
-            {card.item.kind === "grammar" ? "语法" : card.item.kind === "sentence" ? "句子" : "词汇"}
+            {card.item.kind === "grammar"
+              ? "语法"
+              : card.item.kind === "sentence"
+                ? "句子"
+                : "词汇"}
           </Badge>
           {card.item.overdueDays > 0 && (
             <Badge variant="warning">逾期 {card.item.overdueDays} 天</Badge>
@@ -55,7 +59,9 @@ export function ReviewCardView({
 
         {revealed ? (
           <div className="mt-5 space-y-3 border-t border-line pt-4">
-            <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{card.answer}</p>
+            <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">
+              {card.answer}
+            </p>
             {card.detail.length > 0 && (
               <ul className="space-y-1.5">
                 {card.detail.map((line) => (
@@ -98,9 +104,7 @@ export function ReviewCardView({
                   RATING_STYLE[rating],
                 )}
               >
-                <span className="block text-[13px] font-medium">
-                  {REVIEW_RATING_LABEL[rating]}
-                </span>
+                <span className="block text-[13px] font-medium">{REVIEW_RATING_LABEL[rating]}</span>
                 <span className="mt-0.5 block font-mono text-2xs text-ink-muted">
                   {card.preview[rating]}
                 </span>

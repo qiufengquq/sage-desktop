@@ -26,6 +26,12 @@ const { allGrammar } = await import(pathToFileURL(resolve(ROOT, "src/services/mo
 const { allSentences } = await import(pathToFileURL(resolve(ROOT, "src/services/mock/sentences.ts")).href);
 const exercisesModule = await import(pathToFileURL(resolve(ROOT, "src/services/mock/exercises.ts")).href);
 const { assessmentModules } = await import(pathToFileURL(resolve(ROOT, "src/services/mock/assessment.ts")).href);
+const {
+  builtInLearningModels,
+  builtInStudyMethods,
+  builtInPersonas,
+  defaultEngineSelection,
+} = await import(pathToFileURL(resolve(ROOT, "src/services/mock/engine.ts")).href);
 
 const EXERCISE_KINDS = [
   "word-match",
@@ -246,6 +252,56 @@ function buildPack() {
     sort_order: index,
   }));
 
+  // 学习引擎内置项：is_default 由同一份默认选择派生，避免"默认项"出现两处真值
+  const engineDefaults = defaultEngineSelection();
+
+  const learning_models = builtInLearningModels.map((model, index) => ({
+    id: model.id,
+    name: model.name,
+    description: model.description,
+    focus_minutes: model.focusMinutes,
+    daily_minutes: model.dailyMinutes,
+    new_ratio: model.newRatio,
+    fun_weight: model.funWeight,
+    bias: model.bias,
+    peak_hours_json: json(model.peakHours),
+    rules_json: json(model.rules),
+    builtin: model.builtIn ? 1 : 0,
+    is_default: model.id === engineDefaults.modelId ? 1 : 0,
+    sort_order: index,
+  }));
+
+  const study_methods = builtInStudyMethods.map((method, index) => ({
+    id: method.id,
+    name: method.name,
+    category: method.category,
+    summary: method.summary,
+    best_for: method.bestFor,
+    steps_json: json(method.steps),
+    minutes: method.minutes,
+    intensity: method.intensity,
+    fun: method.fun,
+    tags_json: json(method.tags),
+    builtin: method.builtIn ? 1 : 0,
+    is_default: method.id === engineDefaults.methodId ? 1 : 0,
+    sort_order: index,
+  }));
+
+  const personas = builtInPersonas.map((persona, index) => ({
+    id: persona.id,
+    name: persona.name,
+    role: persona.role,
+    tone: persona.tone,
+    traits_json: json(persona.traits),
+    speech_style_json: json(persona.speechStyle),
+    avoid_json: json(persona.avoid),
+    opening: persona.opening,
+    system_prompt: persona.systemPrompt,
+    builtin: persona.builtIn ? 1 : 0,
+    is_default: persona.id === engineDefaults.personaId ? 1 : 0,
+    sort_order: index,
+  }));
+
   const tables = {
     entities,
     vocabulary,
@@ -262,6 +318,9 @@ function buildPack() {
     assessment_modules,
     assessment_sections,
     assessment_section_exercises,
+    learning_models,
+    study_methods,
+    personas,
   };
 
   const digest = createHash("sha256").update(JSON.stringify(tables)).digest("hex").slice(0, 12);

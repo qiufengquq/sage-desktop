@@ -32,7 +32,10 @@ fn approx(actual: f64, expected: f64, label: &str) {
 }
 
 fn num(value: &Json, key: &str) -> f64 {
-    value.get(key).and_then(Json::as_f64).unwrap_or_else(|| panic!("缺少数字字段 {key}"))
+    value
+        .get(key)
+        .and_then(Json::as_f64)
+        .unwrap_or_else(|| panic!("缺少数字字段 {key}"))
 }
 
 fn int(value: &Json, key: &str) -> i64 {
@@ -61,7 +64,11 @@ fn grading_matches_typescript() {
             expect["correct"].as_bool().expect("correct"),
             "{label} 的 correct 不一致"
         );
-        approx(actual.partial, num(expect, "partial"), &format!("{label}.partial"));
+        approx(
+            actual.partial,
+            num(expect, "partial"),
+            &format!("{label}.partial"),
+        );
     }
 }
 
@@ -91,17 +98,37 @@ fn mastery_matches_typescript() {
         let expect = &case["expect"];
         let label = format!("mastery[{index}]");
 
-        approx(actual.previous, num(expect, "previous"), &format!("{label}.previous"));
+        approx(
+            actual.previous,
+            num(expect, "previous"),
+            &format!("{label}.previous"),
+        );
         approx(actual.next, num(expect, "next"), &format!("{label}.next"));
-        approx(actual.delta, num(expect, "delta"), &format!("{label}.delta"));
-        approx(actual.strength, num(expect, "strength"), &format!("{label}.strength"));
+        approx(
+            actual.delta,
+            num(expect, "delta"),
+            &format!("{label}.delta"),
+        );
+        approx(
+            actual.strength,
+            num(expect, "strength"),
+            &format!("{label}.strength"),
+        );
         assert_eq!(
             actual.state,
             expect["state"].as_str().expect("state"),
             "{label}.state"
         );
-        assert_eq!(actual.review_count, int(expect, "reviewCount"), "{label}.reviewCount");
-        assert_eq!(actual.lapse_count, int(expect, "lapseCount"), "{label}.lapseCount");
+        assert_eq!(
+            actual.review_count,
+            int(expect, "reviewCount"),
+            "{label}.reviewCount"
+        );
+        assert_eq!(
+            actual.lapse_count,
+            int(expect, "lapseCount"),
+            "{label}.lapseCount"
+        );
         assert_eq!(
             actual.lapsed,
             expect["lapsed"].as_bool().expect("lapsed"),
@@ -140,7 +167,11 @@ fn scheduler_matches_typescript() {
             int(expect, "intervalDays"),
             "{label}.intervalDays"
         );
-        assert_eq!(actual.repetition, int(expect, "repetition"), "{label}.repetition");
+        assert_eq!(
+            actual.repetition,
+            int(expect, "repetition"),
+            "{label}.repetition"
+        );
         assert_eq!(
             actual.lapse_count,
             int(expect, "lapseCount"),
@@ -167,7 +198,11 @@ fn xp_matches_typescript() {
         assert_eq!(actual.level, int(expect, "level"), "{label}.level");
         assert_eq!(actual.current, int(expect, "current"), "{label}.current");
         assert_eq!(actual.required, int(expect, "required"), "{label}.required");
-        approx(actual.progress, num(expect, "progress"), &format!("{label}.progress"));
+        approx(
+            actual.progress,
+            num(expect, "progress"),
+            &format!("{label}.progress"),
+        );
     }
 
     for case in data["reviewXp"].as_array().expect("reviewXp 数组") {
@@ -239,7 +274,9 @@ fn entity_state(value: &Json) -> EntityState {
     let mut state = EntityState::new(
         value["entityId"].as_str().expect("entityId"),
         value["kind"].as_str().expect("kind"),
-        value["updatedAt"].as_str().unwrap_or("2026-11-14T00:00:00.000Z"),
+        value["updatedAt"]
+            .as_str()
+            .unwrap_or("2026-11-14T00:00:00.000Z"),
     );
     state.mastery = num(value, "mastery");
     state.strength = num(value, "strength");
@@ -364,7 +401,11 @@ fn stats_matches_typescript() {
         let label = format!("stats[{index}]");
 
         let daily = stats::build_daily_stats(&attempts, &reviews, days, today, offset);
-        assert_eq!(serde_json::to_value(&daily).expect("daily"), expect["daily"], "{label}.daily");
+        assert_eq!(
+            serde_json::to_value(&daily).expect("daily"),
+            expect["daily"],
+            "{label}.daily"
+        );
         assert_eq!(
             serde_json::to_value(stats::compute_streak(&daily)).expect("streak"),
             expect["streak"],
@@ -398,7 +439,8 @@ fn stats_matches_typescript() {
         );
 
         for kind in ["vocabulary", "grammar", "speaking"] {
-            let trend = stats::mastery_trend(kind, &states, &attempts, &events, days, today, offset);
+            let trend =
+                stats::mastery_trend(kind, &states, &attempts, &events, days, today, offset);
             assert_eq!(
                 serde_json::to_value(&trend).expect("trend"),
                 expect["trends"][kind],
@@ -462,11 +504,23 @@ fn planner_matches_typescript() {
             .collect();
 
         assert_eq!(Json::Array(items), expect["items"], "{label}.items");
-        assert_eq!(core.focus, expect["focus"].as_str().expect("focus"), "{label}.focus");
-        assert_eq!(core.minutes, int(expect, "todayMinutes"), "{label}.todayMinutes");
+        assert_eq!(
+            core.focus,
+            expect["focus"].as_str().expect("focus"),
+            "{label}.focus"
+        );
+        assert_eq!(
+            core.minutes,
+            int(expect, "todayMinutes"),
+            "{label}.todayMinutes"
+        );
 
         let difficulty = &expect["difficulty"];
-        approx(core.difficulty.current, num(difficulty, "current"), &format!("{label}.difficulty.current"));
+        approx(
+            core.difficulty.current,
+            num(difficulty, "current"),
+            &format!("{label}.difficulty.current"),
+        );
         approx(
             core.difficulty.suggested,
             num(difficulty, "suggested"),
@@ -479,17 +533,39 @@ fn planner_matches_typescript() {
         );
         assert_eq!(
             core.difficulty.requires_confirmation,
-            difficulty["requiresConfirmation"].as_bool().expect("requiresConfirmation"),
+            difficulty["requiresConfirmation"]
+                .as_bool()
+                .expect("requiresConfirmation"),
             "{label}.difficulty.requiresConfirmation"
         );
 
         let expected_goals = expect["weeklyGoals"].as_array().expect("weeklyGoals");
-        assert_eq!(core.weekly_goals.len(), expected_goals.len(), "{label}.weeklyGoals 长度");
+        assert_eq!(
+            core.weekly_goals.len(),
+            expected_goals.len(),
+            "{label}.weeklyGoals 长度"
+        );
         for (goal, expected) in core.weekly_goals.iter().zip(expected_goals) {
-            assert_eq!(goal.label, expected["label"].as_str().expect("label"), "{label}.goal.label");
-            assert_eq!(goal.unit, expected["unit"].as_str().expect("unit"), "{label}.goal.unit");
-            approx(goal.target, num(expected, "target"), &format!("{label}.goal.target"));
-            approx(goal.current, num(expected, "current"), &format!("{label}.goal.current"));
+            assert_eq!(
+                goal.label,
+                expected["label"].as_str().expect("label"),
+                "{label}.goal.label"
+            );
+            assert_eq!(
+                goal.unit,
+                expected["unit"].as_str().expect("unit"),
+                "{label}.goal.unit"
+            );
+            approx(
+                goal.target,
+                num(expected, "target"),
+                &format!("{label}.goal.target"),
+            );
+            approx(
+                goal.current,
+                num(expected, "current"),
+                &format!("{label}.goal.current"),
+            );
         }
 
         assert_eq!(

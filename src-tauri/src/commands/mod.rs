@@ -1,6 +1,7 @@
 //! 命令层：只做参数解析与调度，业务逻辑在 `services`，SQL 在 `repositories`。
 
 pub mod app;
+pub mod engine;
 pub mod knowledge;
 pub mod learning;
 pub mod speech;

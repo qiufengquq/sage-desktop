@@ -287,9 +287,7 @@ fn build_axis(
                 key,
                 score,
                 "measured",
-                &format!(
-                    "{assessment_label} {primary} 分 × 60% + {secondary_label} {other} × 40%"
-                ),
+                &format!("{assessment_label} {primary} 分 × 60% + {secondary_label} {other} × 40%"),
             )
         }
         (Some(primary), None) => axis_of(
@@ -387,7 +385,10 @@ mod tests {
         });
 
         assert_eq!(profile.axes.len(), 6);
-        assert!(profile.axes.iter().all(|axis| axis.confidence == "estimated"));
+        assert!(profile
+            .axes
+            .iter()
+            .all(|axis| axis.confidence == "estimated"));
         assert_eq!(profile.axes[0].score, 62);
         assert_eq!(profile.strengths.len(), 2);
         assert_eq!(profile.weaknesses.len(), 2);
@@ -436,7 +437,10 @@ mod tests {
         assert_eq!(listening.score, 58, "样本不足时使用基线");
         assert!(listening.source.contains("样本不足"));
 
-        let enough = vec![("dictation".to_string(), 12, 14), ("shadowing".to_string(), 8, 10)];
+        let enough = vec![
+            ("dictation".to_string(), 12, 14),
+            ("shadowing".to_string(), 8, 10),
+        ];
         let profile = build_ability_profile(AbilityInput {
             target_level: "B2",
             assessments: &[],

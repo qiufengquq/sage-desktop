@@ -11,7 +11,7 @@ use crate::services::knowledge_service;
 #[tauri::command]
 pub async fn knowledge_graph(app: AppHandle) -> AppResult<KnowledgeGraph> {
     let db = db(&app);
-    blocking(move || db.with_conn(|conn| knowledge_service::graph(conn))).await
+    blocking(move || db.with_conn(knowledge_service::graph)).await
 }
 
 #[tauri::command]

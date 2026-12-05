@@ -107,7 +107,12 @@ fn next_state(mastery: f64, review_count: i64, lapsed: bool) -> String {
     "new".to_string()
 }
 
-pub fn update_mastery(snapshot: &Snapshot, partial_score: f64, difficulty: f64, now_ms: i64) -> Update {
+pub fn update_mastery(
+    snapshot: &Snapshot,
+    partial_score: f64,
+    difficulty: f64,
+    now_ms: i64,
+) -> Update {
     let partial = clamp(partial_score, 0.0, 1.0);
     let correct = partial >= CORRECT_THRESHOLD;
 
@@ -117,15 +122,19 @@ pub fn update_mastery(snapshot: &Snapshot, partial_score: f64, difficulty: f64, 
     } else {
         40.0 * partial
     };
-    let difficulty_impact = if correct { (difficulty - 3.0) * 2.0 } else { 0.0 };
+    let difficulty_impact = if correct {
+        (difficulty - 3.0) * 2.0
+    } else {
+        0.0
+    };
     let target = clamp(base_target + difficulty_impact, 0.0, 100.0);
 
     let rate = learning_rate(snapshot, difficulty);
     let next = clamp(decayed + rate * (target - decayed), 0.0, 100.0);
 
     let review_count = snapshot.review_count + 1;
-    let lapsed = partial < FAILURE_THRESHOLD
-        && (snapshot.state == "mastered" || snapshot.mastery >= 70.0);
+    let lapsed =
+        partial < FAILURE_THRESHOLD && (snapshot.state == "mastered" || snapshot.mastery >= 70.0);
     let lapse_count = snapshot.lapse_count + i64::from(partial < FAILURE_THRESHOLD);
 
     let decayed_strength = decay_strength(snapshot, now_ms);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { SpeechMatch } from "@/types";
 import { speechService } from "@/services/api";
@@ -142,6 +142,39 @@ function rmsOf(samples: Float32Array): number {
   return Math.sqrt(sum / samples.length);
 }
 
+/* -------------------------------- 麦克风电平 ------------------------------- */
+
+/**
+ * 电平约每秒变化 8 次。如果放进 `useState`，整个调用方（对话页含消息列表、
+ * 草案面板）都会跟着重渲染；改为外部 store，让波形自己订阅、自己重渲染。
+ */
+let levelValue = 0;
+const levelListeners = new Set<() => void>();
+
+function publishLevel(next: number) {
+  const stable = next < 0.01 ? 0 : next;
+  // 小于半个像素级的抖动不通知，减少无意义的渲染
+  if (Math.abs(stable - levelValue) < 0.005) return;
+  levelValue = stable;
+  for (const listener of levelListeners) listener();
+}
+
+function subscribeLevel(listener: () => void): () => void {
+  levelListeners.add(listener);
+  return () => {
+    levelListeners.delete(listener);
+  };
+}
+
+/** 当前麦克风电平（0–1）；只在录音期间变化 */
+export function useVoiceLevel(): number {
+  return useSyncExternalStore(
+    subscribeLevel,
+    () => levelValue,
+    () => 0,
+  );
+}
+
 export function useVoiceInput({
   onText,
   onPartial,
@@ -153,8 +186,6 @@ export function useVoiceInput({
   const [state, setState] = useState<VoiceInputState>("idle");
   /** 还没复核的草稿：界面用浅色显示，复核通过后转为正常文本 */
   const [liveText, setLiveText] = useState("");
-  /** 麦克风电平（0–1），驱动输入框旁的波形动画 */
-  const [level, setLevel] = useState(0);
 
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
@@ -486,7 +517,7 @@ export function useVoiceInput({
     streamStartRef.current = null;
 
     levelRef.current = 0;
-    setLevel(0);
+    publishLevel(0);
     setLiveText("");
   }, []);
 
@@ -570,7 +601,7 @@ export function useVoiceInput({
           Math.min(1, rms * LEVEL_GAIN),
           levelRef.current * LEVEL_DECAY,
         );
-        setLevel(levelRef.current);
+        publishLevel(levelRef.current);
 
         if (modeRef.current === "vad") {
           pendingRef.current.push(chunk);
@@ -708,6 +739,10 @@ export function useVoiceInput({
     return () => {
       disposedRef.current = true;
       releaseCapture();
+      publishLevel(0);
+      // 录音中切走页面时不会走 finish()，这里主动释放 Rust 侧的识别流，
+      // 否则全局 Session 会一直持有上次的 C 对象。
+      void speechService.streamStop();
       const context = contextRef.current;
       contextRef.current = null;
       if (context) void context.close();
@@ -718,7 +753,6 @@ export function useVoiceInput({
     state,
     supported,
     liveText,
-    level,
     recording: state === "recording",
     transcribing: state === "transcribing",
     toggle,

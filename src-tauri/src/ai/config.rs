@@ -19,9 +19,11 @@ pub fn build(
     providers: &[AiProviderRecord],
     keys: &HashMap<String, String>,
 ) -> AppResult<AiCoreConfig> {
-    let mut config = AiCoreConfig::default();
     // AI 的 memory/metadata/cache 与业务库物理隔离（ai-core 强制独立目录）
-    config.storage = StorageConfig { root: storage_root };
+    let mut config = AiCoreConfig {
+        storage: StorageConfig { root: storage_root },
+        ..AiCoreConfig::default()
+    };
 
     for record in providers.iter().filter(|item| item.enabled) {
         // 上游要求"启用的 Provider 必须带密钥"。用户可能先存配置后填密钥，
@@ -44,7 +46,10 @@ pub fn build(
                 models.push(model.clone());
             }
         }
-        let default_model = record.default_model.clone().or_else(|| models.first().cloned());
+        let default_model = record
+            .default_model
+            .clone()
+            .or_else(|| models.first().cloned());
         if let Some(model) = &default_model {
             if !models.contains(model) {
                 models.push(model.clone());
@@ -131,7 +136,10 @@ mod tests {
         .expect("build");
 
         let provider = config.providers.values().next().expect("provider");
-        assert!(provider.model("m2").is_some(), "default_model 必须出现在 models 中");
+        assert!(
+            provider.model("m2").is_some(),
+            "default_model 必须出现在 models 中"
+        );
     }
 
     #[test]
@@ -155,7 +163,10 @@ mod tests {
             &HashMap::new(),
         )
         .expect("缺少密钥不应导致整份配置校验失败");
-        assert!(config.providers.is_empty(), "无密钥的 Provider 不进入运行时路由");
+        assert!(
+            config.providers.is_empty(),
+            "无密钥的 Provider 不进入运行时路由"
+        );
     }
 
     #[test]

@@ -50,9 +50,7 @@ describe("命令能力声明", () => {
   it("前端命令都已在 Rust 侧注册", () => {
     const source = readFileSync(new URL("../../src-tauri/src/lib.rs", import.meta.url), "utf8");
     const handler = source.slice(source.indexOf("generate_handler!["));
-    const registered = new Set(
-      [...handler.matchAll(/\b\w+::(\w+)\s*,/g)].map((match) => match[1]),
-    );
+    const registered = new Set([...handler.matchAll(/\b\w+::(\w+)\s*,/g)].map((match) => match[1]));
 
     for (const name of Object.values(COMMANDS)) {
       expect(registered.has(name), `Rust 未注册：${name}`).toBe(true);

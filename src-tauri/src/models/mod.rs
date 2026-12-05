@@ -7,6 +7,7 @@ pub mod ai;
 pub mod ai_practice;
 pub mod assessment;
 pub mod dashboard;
+pub mod engine;
 pub mod exercise;
 pub mod knowledge;
 pub mod plan;

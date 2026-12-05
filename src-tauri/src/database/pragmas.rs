@@ -65,7 +65,10 @@ mod tests {
             assert_eq!(enabled, 1);
             let mode: String = conn.query_row("PRAGMA journal_mode", [], |row| row.get(0))?;
             // 内存库不支持 WAL，会回落 memory；文件库才是 wal
-            assert!(mode == "wal" || mode == "memory", "unexpected journal_mode: {mode}");
+            assert!(
+                mode == "wal" || mode == "memory",
+                "unexpected journal_mode: {mode}"
+            );
             Ok(())
         })
         .expect("pragmas");

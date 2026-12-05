@@ -13,3 +13,5 @@ export type * from "./exercise";
 export type * from "./dashboard";
 export type * from "./assessment";
 export type * from "./ai-practice";
+export type * from "./engine";
+export type * from "./learner";

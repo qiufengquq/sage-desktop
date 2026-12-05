@@ -1,8 +1,9 @@
 import { Link2, Network, Volume2, X } from "lucide-react";
-import type { KnowledgeDetail } from "@/types";
+import type { EntityState, KnowledgeDetail } from "@/types";
 import { DIFFICULTY_LABEL, MASTERY_STATE_LABEL, PART_OF_SPEECH_LABEL } from "@/types/vocabulary";
 import { GRAMMAR_CATEGORY_LABEL } from "@/types/grammar";
 import { SENTENCE_CATEGORY_LABEL } from "@/types/sentence";
+import { forecastForgetting, toForgettingInput } from "@/lib/algorithms/forgetting";
 import { formatRelativeDay, formatRelativeTime } from "@/lib/date";
 import { speak } from "@/lib/speech";
 import { Badge } from "@/components/ui/badge";
@@ -135,33 +136,108 @@ function RelatedChips({
   );
 }
 
-function LearningHistory({
-  mastery,
-  state,
-  reviewCount,
-  lastReviewedAt,
-  dueAt,
-}: {
-  mastery: number;
-  state: keyof typeof MASTERY_STATE_LABEL;
-  reviewCount: number;
-  lastReviewedAt: string | null;
-  dueAt: string | null;
-}) {
+function LearningHistory({ state }: { state: EntityState | null }) {
+  const forecast = state ? forecastForgetting(toForgettingInput(state), new Date()) : null;
+  const riskHint = forecast
+    ? forecast.risk === "high"
+      ? "已接近遗忘临界点，建议今天复习一次。"
+      : forecast.risk === "medium"
+        ? "还能维持几天，安排在明后天复习更划算。"
+        : "记忆状态稳定，按当前间隔继续即可。"
+    : "";
+
   return (
-    <section className="mt-4">
-      <h4 className="text-2xs font-medium text-ink-muted">学习历史</h4>
-      <div className="mt-1.5 space-y-1">
-        <MasteryBar value={mastery} label="掌握度" />
-        <MetaRow label="状态" value={MASTERY_STATE_LABEL[state]} />
-        <MetaRow label="复习次数" value={`${reviewCount} 次`} />
-        <MetaRow
-          label="上次复习"
-          value={lastReviewedAt ? formatRelativeTime(lastReviewedAt) : "尚未复习"}
+    <>
+      <section className="mt-4">
+        <h4 className="text-2xs font-medium text-ink-muted">学习历史</h4>
+        <div className="mt-1.5 space-y-1">
+          <MasteryBar value={state?.mastery ?? 0} label="掌握度" />
+          <MetaRow label="状态" value={MASTERY_STATE_LABEL[state?.state ?? "new"]} />
+          <MetaRow label="复习次数" value={`${state?.reviewCount ?? 0} 次`} />
+          <MetaRow
+            label="上次复习"
+            value={state?.lastReviewedAt ? formatRelativeTime(state.lastReviewedAt) : "尚未复习"}
+          />
+          <MetaRow label="下次到期" value={state?.dueAt ? formatRelativeDay(state.dueAt) : "—"} />
+        </div>
+      </section>
+
+      <section className="mt-4">
+        <h4 className="text-2xs font-medium text-ink-muted">遗忘预测</h4>
+        {forecast ? (
+          <>
+            <p className="mt-1 text-2xs leading-relaxed text-ink-soft">{riskHint}</p>
+            <div className="mt-1.5 space-y-1">
+              <MetaRow label="当前保留率" value={`${Math.round(forecast.retention * 100)}%`} />
+              <MetaRow
+                label="预计明显遗忘"
+                value={
+                  forecast.forgottenInDays < 1 ? "一天内" : `约 ${Math.ceil(forecast.forgottenInDays)} 天后`
+                }
+              />
+              <MetaRow label="建议复习" value={formatRelativeDay(forecast.nextReviewAt)} />
+              <MetaRow
+                label="复习一次后"
+                value={`可保持约 ${Math.ceil(forecast.afterReviewDays)} 天`}
+              />
+            </div>
+            <RetentionCurve curve={forecast.curve} risk={forecast.risk} />
+          </>
+        ) : (
+          <p className="mt-1 text-2xs text-ink-muted">还没有学习记录，学过一次后会给出预测。</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** 未来 7 天的保留率迷你曲线：不引入图表库，直接画一条折线 */
+function RetentionCurve({
+  curve,
+  risk,
+}: {
+  curve: { day: number; retention: number }[];
+  risk: "low" | "medium" | "high";
+}) {
+  const width = 220;
+  const height = 44;
+  const step = width / Math.max(1, curve.length - 1);
+  const points = curve
+    .map((point, index) => `${(index * step).toFixed(1)},${((1 - point.retention) * height).toFixed(1)}`)
+    .join(" ");
+  const stroke =
+    risk === "high" ? "var(--danger)" : risk === "medium" ? "var(--ember)" : "var(--brand)";
+
+  return (
+    <div className="mt-2">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-11 w-full"
+        role="img"
+        aria-label="未来 7 天记忆保留率曲线"
+      >
+        <line
+          x1="0"
+          y1={height * 0.5}
+          x2={width}
+          y2={height * 0.5}
+          stroke="var(--line)"
+          strokeDasharray="2 3"
         />
-        <MetaRow label="下次到期" value={dueAt ? formatRelativeDay(dueAt) : "—"} />
+        <polyline
+          points={points}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className="flex justify-between text-[10px] text-ink-muted">
+        <span>今天</span>
+        <span>+7 天</span>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -260,13 +336,7 @@ function WordDetail({
         </section>
       )}
 
-      <LearningHistory
-        mastery={detail.state?.mastery ?? 0}
-        state={detail.state?.state ?? "new"}
-        reviewCount={detail.state?.reviewCount ?? 0}
-        lastReviewedAt={detail.state?.lastReviewedAt ?? null}
-        dueAt={detail.state?.dueAt ?? null}
-      />
+      <LearningHistory state={detail.state} />
     </div>
   );
 }
@@ -359,13 +429,7 @@ function GrammarDetailView({
         </section>
       )}
 
-      <LearningHistory
-        mastery={detail.state?.mastery ?? 0}
-        state={detail.state?.state ?? "new"}
-        reviewCount={detail.state?.reviewCount ?? 0}
-        lastReviewedAt={detail.state?.lastReviewedAt ?? null}
-        dueAt={detail.state?.dueAt ?? null}
-      />
+      <LearningHistory state={detail.state} />
     </div>
   );
 }
@@ -431,13 +495,7 @@ function SentenceDetailView({
         </div>
       </section>
 
-      <LearningHistory
-        mastery={detail.state?.mastery ?? 0}
-        state={detail.state?.state ?? "new"}
-        reviewCount={detail.state?.reviewCount ?? 0}
-        lastReviewedAt={detail.state?.lastReviewedAt ?? null}
-        dueAt={detail.state?.dueAt ?? null}
-      />
+      <LearningHistory state={detail.state} />
     </div>
   );
 }

@@ -110,7 +110,10 @@ describe("掌握度更新", () => {
 
   it("因子影响之和等于掌握度变化（可解释性）", () => {
     const result = updateMastery({
-      snapshot: entityState({ mastery: 40, lastReviewedAt: new Date(NOW.getTime() - 20 * 86400000).toISOString() }),
+      snapshot: entityState({
+        mastery: 40,
+        lastReviewedAt: new Date(NOW.getTime() - 20 * 86400000).toISOString(),
+      }),
       partialScore: 0.85,
       difficulty: 4,
       now: NOW,

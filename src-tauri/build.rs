@@ -29,7 +29,10 @@ fn inject_build_info() {
     if let Some(lock) = &lock_path {
         println!("cargo:rerun-if-changed={}", lock.display());
     }
-    println!("cargo:rerun-if-changed={}", root.join("crates/ai-core/Cargo.toml").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("crates/ai-core/Cargo.toml").display()
+    );
 
     let lock = lock_path
         .and_then(|path| std::fs::read_to_string(path).ok())
@@ -42,8 +45,14 @@ fn inject_build_info() {
 
     let commit = resolve_commit(&root, &lock);
 
-    println!("cargo:rustc-env=SAGE_AI_CORE_VERSION={}", fallback(&version, "unknown"));
-    println!("cargo:rustc-env=SAGE_AI_CORE_COMMIT={}", fallback(&commit, "unknown"));
+    println!(
+        "cargo:rustc-env=SAGE_AI_CORE_VERSION={}",
+        fallback(&version, "unknown")
+    );
+    println!(
+        "cargo:rustc-env=SAGE_AI_CORE_COMMIT={}",
+        fallback(&commit, "unknown")
+    );
     println!("cargo:rustc-env=SAGE_BUILD_TIME={}", rfc3339_now());
     println!(
         "cargo:rustc-env=SAGE_BUILD_TARGET={}",

@@ -35,18 +35,15 @@ export function ReviewPage() {
   const [durationMs, setDurationMs] = useState(0);
   const startedAt = useRef(0);
 
-  const begin = useCallback(
-    (queue: ReviewCard[]) => {
-      setCards(queue);
-      setIndex(0);
-      setRevealed(false);
-      setResults([]);
-      setActionError(null);
-      startedAt.current = Date.now();
-      setStage("running");
-    },
-    [],
-  );
+  const begin = useCallback((queue: ReviewCard[]) => {
+    setCards(queue);
+    setIndex(0);
+    setRevealed(false);
+    setResults([]);
+    setActionError(null);
+    startedAt.current = Date.now();
+    setStage("running");
+  }, []);
 
   const finish = useCallback(async (collected: ReviewSubmitResult[]) => {
     setDurationMs(Date.now() - startedAt.current);
@@ -148,7 +145,9 @@ export function ReviewPage() {
               <CalendarClock className="size-3" />
               到期 {dueCount} 项
             </span>
-            <span className="text-2xs text-ink-muted">单轮约 {Math.max(1, Math.round(dueCount * 0.4))} 分钟</span>
+            <span className="text-2xs text-ink-muted">
+              单轮约 {Math.max(1, Math.round(dueCount * 0.4))} 分钟
+            </span>
           </>
         }
         actions={
@@ -191,7 +190,10 @@ export function ReviewPage() {
               <h3 className="text-[13.5px] font-medium text-ink">本轮将会出现</h3>
               <ul className="mt-3 divide-y divide-line">
                 {preview.map((card) => (
-                  <li key={card.item.entityId} className="flex items-center justify-between gap-3 py-2">
+                  <li
+                    key={card.item.entityId}
+                    className="flex items-center justify-between gap-3 py-2"
+                  >
                     <div className="min-w-0">
                       <div className="truncate text-[13px] text-ink">{card.item.label}</div>
                       <div className="truncate text-2xs text-ink-muted">{card.item.secondary}</div>

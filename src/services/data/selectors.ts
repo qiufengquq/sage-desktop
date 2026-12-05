@@ -15,6 +15,7 @@ import type {
   TrainingAttempt,
 } from "@/types";
 import { PART_OF_SPEECH_LABEL } from "@/types/vocabulary";
+import { effectiveProfile } from "./engine-profile";
 import { buildAbilityProfile } from "@/lib/algorithms/ability";
 import { isDue, overdueDaysOf, scheduleNext, SRS_PARAMS } from "@/lib/algorithms/srs";
 import {
@@ -165,7 +166,7 @@ export function buildDashboardData(db: LearningDb, now: Date): DashboardData {
   const snapshot: DashboardSnapshot = {
     today: {
       minutes: today.minutes,
-      goalMinutes: db.profile.dailyMinutes,
+      goalMinutes: effectiveProfile(db).dailyMinutes,
       items: today.items,
       accuracy: today.items === 0 ? 0 : Math.round((today.correct / today.items) * 100),
       xp: today.xp,
@@ -357,7 +358,6 @@ export function buildReviewCards(db: LearningDb, now: Date, limit = 20): ReviewC
     })
     .filter((card): card is ReviewCard => card !== null);
 }
-
 
 export function stateOf(db: LearningDb, entityId: string): MasteryState | null {
   return db.entityStates[entityId]?.state ?? null;

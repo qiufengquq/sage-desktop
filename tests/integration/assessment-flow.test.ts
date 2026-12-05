@@ -105,8 +105,6 @@ describe("测评闭环（集成）", () => {
     await submitFull("vocabulary", "sub-vocab-1");
     const { buildDashboardData } = await import("@/services/data/selectors");
     const dashboard = buildDashboardData(getDb(), new Date());
-    expect(
-      dashboard.recentRecords.some((record) => record.activity === "assessment"),
-    ).toBe(true);
+    expect(dashboard.recentRecords.some((record) => record.activity === "assessment")).toBe(true);
   });
 });

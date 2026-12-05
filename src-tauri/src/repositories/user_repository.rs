@@ -8,9 +8,7 @@ use serde_json::{Map, Value as Json};
 
 use crate::database::now_iso;
 use crate::error::{AppError, AppResult};
-use crate::models::user::{
-    AppSettings, LocalDataSummary, SyncStatus, UserProfile, LOCAL_USER_ID,
-};
+use crate::models::user::{AppSettings, LocalDataSummary, SyncStatus, UserProfile, LOCAL_USER_ID};
 
 /// 首次启动写入默认用户 / 资料 / 设置（幂等）
 pub fn ensure_seeded(conn: &Connection) -> AppResult<()> {
@@ -21,7 +19,12 @@ pub fn ensure_seeded(conn: &Connection) -> AppResult<()> {
         conn.execute(
             "INSERT INTO users(id, handle, display_name, joined_at, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?4, ?4)",
-            rusqlite::params![profile.id, profile.handle, profile.display_name, profile.joined_at],
+            rusqlite::params![
+                profile.id,
+                profile.handle,
+                profile.display_name,
+                profile.joined_at
+            ],
         )?;
         write_profile(conn, &profile, &now)?;
     }
@@ -193,7 +196,12 @@ pub fn local_data_summary(conn: &Connection, size_kb: u64) -> AppResult<LocalDat
 pub fn sync_status(conn: &Connection, size_kb: u64) -> AppResult<SyncStatus> {
     let last_backup = crate::database::metadata_get(conn, "last_backup_at")?;
     Ok(SyncStatus {
-        state: if last_backup.is_some() { "idle" } else { "offline" }.to_string(),
+        state: if last_backup.is_some() {
+            "idle"
+        } else {
+            "offline"
+        }
+        .to_string(),
         last_synced_at: None,
         pending_changes: 0,
         device_name: "本机".to_string(),

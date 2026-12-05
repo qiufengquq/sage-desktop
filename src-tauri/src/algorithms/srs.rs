@@ -120,10 +120,7 @@ pub fn schedule_next(state: SchedulerState, rating: Rating, now_ms: i64) -> Sche
     let lapse_count = state.lapse_count + i64::from(rating == Rating::Again);
 
     let (interval_days, explanation) = if rating == Rating::Again {
-        (
-            0,
-            format!("回到重学阶段，{RELEARN_MINUTES} 分钟后再次出现"),
-        )
+        (0, format!("回到重学阶段，{RELEARN_MINUTES} 分钟后再次出现"))
     } else if state.repetition == 0 {
         let days = rating.first_interval();
         (days, format!("首次记住，{days} 天后复习"))
@@ -221,10 +218,16 @@ mod tests {
         let outcome = schedule_next(state(5, 170), Rating::Easy, 0);
         assert_eq!(outcome.interval_days, MAX_INTERVAL_DAYS);
 
-        let maxed = SchedulerState { ease: 2.8, ..state(2, 5) };
+        let maxed = SchedulerState {
+            ease: 2.8,
+            ..state(2, 5)
+        };
         assert_eq!(schedule_next(maxed, Rating::Easy, 0).ease, MAX_EASE);
 
-        let floored = SchedulerState { ease: 1.3, ..state(2, 5) };
+        let floored = SchedulerState {
+            ease: 1.3,
+            ..state(2, 5)
+        };
         assert_eq!(schedule_next(floored, Rating::Again, 0).ease, MIN_EASE);
     }
 }

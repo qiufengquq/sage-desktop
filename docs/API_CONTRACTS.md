@@ -191,6 +191,23 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 > 词汇段落按约 30% 新词挑选，其余从到期 / 薄弱条目补齐。
 > 这个任务只做"编排"，不调用远端模型；后续的"AI 生成技能文档"模块另行接入。
 
+### 学习引擎
+
+| 命令 | 入参 | 返回 | 状态 |
+|---|---|---|---|
+| `engine_snapshot` | — | `EngineSnapshot` | ✅ **SQLite**（三张内容表 + 当前选择；没有选择行时按 `is_default` 回退） |
+| `engine_activate` | `kind: "model"｜"method"｜"persona", id` | `EngineSnapshot` | ✅ **SQLite**（写 `engine_selection`，id 不存在返回 `not_found`） |
+| `engine_import` | `kit: { kind, models?/methods?/personas? }` | `EngineSnapshot` | ✅ **SQLite**（内置 id 拒绝覆盖，`builtIn` 强制为 false） |
+| `engine_remove` | `kind, id` | `EngineSnapshot` | ✅ **SQLite**（仅删自定义项；删当前项时自动回退默认） |
+
+> 内置内容的事实源是 `src/services/mock/engine.ts`，经 `scripts/export-content.mjs`
+> 导出进内容包后同步到 SQLite，因此 mock 与桌面端的默认项完全一致。
+> 遗忘预测是展示层派生视图（`src/lib/algorithms/forgetting.ts`），不新增命令、不落库；
+> 人设与学习模型通过 `src/lib/ai/persona.ts` 注入 `ai_stream_start` 的 `system` 参数。
+> 学习方法不再由设置页手动切换：`src/lib/ai/method-picker.ts` 按用户当前需求与场景
+> 从 `engine_snapshot` 返回的方法库中选择一个（不落库、不改 `engine_selection`），
+> 再随 system prompt 注入；`engine_activate` 的 `method` 分支仅保留给兼容与内部调用。
+
 ### 语音输入
 
 | 命令 | 入参 | 返回 | 状态 |

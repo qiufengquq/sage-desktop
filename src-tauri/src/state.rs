@@ -22,11 +22,7 @@ impl AppState {
     /// 启动时初始化：定位文件 → 建库/迁移/内容同步 → 首启种子 → AI 状态
     pub fn init(app: &AppHandle) -> AppResult<Self> {
         let path = resolve_db_path(app)?;
-        if path
-            .to_string_lossy()
-            .to_lowercase()
-            .contains("onedrive")
-        {
+        if path.to_string_lossy().to_lowercase().contains("onedrive") {
             eprintln!(
                 "[sage] 警告：数据库位于 OneDrive 目录（{}）。WAL 在同步盘上不可靠，建议更换数据目录。",
                 path.display()

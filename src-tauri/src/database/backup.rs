@@ -51,7 +51,8 @@ pub fn snapshot(conn: &Connection, db_path: &Path, tag: &str) -> AppResult<PathB
 /// 把 `conn` 的内容一致地写入 `dest`
 pub fn copy_to(conn: &Connection, dest: &Path) -> AppResult<()> {
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|e| AppError::internal(format!("创建备份目录失败：{e}")))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| AppError::internal(format!("创建备份目录失败：{e}")))?;
     }
     let mut target = Connection::open(dest)?;
     {
@@ -83,13 +84,12 @@ pub fn prune(db_path: &Path) -> AppResult<()> {
     let mut per_day: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut kept = 0usize;
     for path in files {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
         // sage-20261114-213005-tag.db → 20261114
-        let day = name
-            .split('-')
-            .nth(1)
-            .unwrap_or("unknown")
-            .to_string();
+        let day = name.split('-').nth(1).unwrap_or("unknown").to_string();
         let day_count = per_day.entry(day).or_insert(0);
         if kept >= KEEP_TOTAL || *day_count >= KEEP_PER_DAY {
             let _ = fs::remove_file(&path);
@@ -111,7 +111,9 @@ pub fn validate_backup(path: &Path) -> AppResult<i64> {
 
     let integrity: String = check.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
     if integrity != "ok" {
-        return Err(AppError::corrupt(format!("备份完整性检查失败：{integrity}")));
+        return Err(AppError::corrupt(format!(
+            "备份完整性检查失败：{integrity}"
+        )));
     }
 
     let version: i64 = check
@@ -154,10 +156,7 @@ mod tests {
     use crate::database::Database;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "sage-backup-{tag}-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("sage-backup-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("mkdir");
         dir
@@ -186,7 +185,7 @@ mod tests {
                 |row| row.get(0),
             )
             .expect("count");
-        assert_eq!(tables, 39);
+        assert_eq!(tables, 43);
 
         drop(restored);
         drop(db);

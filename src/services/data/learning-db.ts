@@ -20,6 +20,7 @@ import { buildAbilityProfile } from "@/lib/algorithms/ability";
 import { updateMastery } from "@/lib/algorithms/mastery";
 import { generatePlan } from "@/lib/algorithms/planner";
 import { isDue, scheduleNext } from "@/lib/algorithms/srs";
+import { effectiveProfile } from "./engine-profile";
 import { buildDailyStats, weeklyFrom } from "@/lib/algorithms/stats";
 import { xpForReview } from "@/lib/algorithms/xp";
 import { offsetMinutesForTimeZone } from "@/lib/date";
@@ -352,10 +353,7 @@ export function applyReviewSubmit(
   };
 }
 
-function markPlanItemDone(
-  plan: LearningDb["plan"],
-  action: PlanItemAction,
-): LearningDb["plan"] {
+function markPlanItemDone(plan: LearningDb["plan"], action: PlanItemAction): LearningDb["plan"] {
   if (!plan) return plan;
   const matches = (item: PlanItem) => {
     if (item.done || item.action.type !== action.type) return false;
@@ -476,8 +474,7 @@ export function rebuildPlan(
   const weeklyGrammarCorrect = weekAttempts
     .filter((attempt) => attempt.track === "grammar")
     .reduce(
-      (acc, attempt) =>
-        acc + attempt.perKind.reduce((sum, bucket) => sum + bucket.correct, 0),
+      (acc, attempt) => acc + attempt.perKind.reduce((sum, bucket) => sum + bucket.correct, 0),
       0,
     );
   const weeklyNewMastered = Object.values(db.entityStates).filter(
@@ -488,7 +485,8 @@ export function rebuildPlan(
   ).length;
 
   const plan = generatePlan({
-    profile: db.profile,
+    // 每日预算来自当前学习模型（设置页已不再单独提供"学习节奏"）
+    profile: effectiveProfile(db),
     ability,
     states: db.entityStates,
     dueCount: countDue(db, now),

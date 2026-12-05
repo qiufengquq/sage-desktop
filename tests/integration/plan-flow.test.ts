@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryRepository } from "@/services/data/repository";
-import { commitDb, getDb, resetLearningStore, setLearningRepository } from "@/stores/learning-store";
+import {
+  commitDb,
+  getDb,
+  resetLearningStore,
+  setLearningRepository,
+} from "@/stores/learning-store";
 import { assessmentService, plannerService, trainingService } from "@/services/api";
 import { buildDashboardData } from "@/services/data/selectors";
 import { correctValueFor } from "../helpers/answers";

@@ -15,7 +15,7 @@ use crate::services::{local_data_service, plan_service};
 #[tauri::command]
 pub async fn settings_get(app: AppHandle) -> AppResult<AppSettings> {
     let db = db(&app);
-    blocking(move || db.with_conn(|conn| user_repository::settings_get(conn))).await
+    blocking(move || db.with_conn(user_repository::settings_get)).await
 }
 
 #[tauri::command]
@@ -27,7 +27,7 @@ pub async fn settings_update(app: AppHandle, patch: Value) -> AppResult<AppSetti
 #[tauri::command]
 pub async fn user_profile_get(app: AppHandle) -> AppResult<UserProfile> {
     let db = db(&app);
-    blocking(move || db.with_conn(|conn| user_repository::profile_get(conn))).await
+    blocking(move || db.with_conn(user_repository::profile_get)).await
 }
 
 /// 资料更新。每日预算 / 每周天数 / 当前等级 / 目标等级变化时同步重排学习计划，
@@ -70,10 +70,8 @@ pub async fn sync_trigger() -> AppResult<SyncStatus> {
 #[tauri::command]
 pub async fn local_data_summary(app: AppHandle) -> AppResult<LocalDataSummary> {
     let db = db(&app);
-    blocking(move || {
-        db.with_conn(|conn| user_repository::local_data_summary(conn, db.size_kb()))
-    })
-    .await
+    blocking(move || db.with_conn(|conn| user_repository::local_data_summary(conn, db.size_kb())))
+        .await
 }
 
 /// 清理学习记录：删除事实数据与计划、重置学习态，保留知识库内容与个人资料。

@@ -14,6 +14,7 @@ import { learningRecords } from "@/services/mock/learning";
 import { assessmentModules } from "@/services/mock/assessment";
 import { studyPlan } from "@/services/mock/planner";
 import { defaultSettings, userProfile } from "@/services/mock/user";
+import { buildDefaultEngine } from "@/services/mock/engine";
 import { addDays } from "@/lib/date";
 
 /**
@@ -34,6 +35,7 @@ export function buildSeedDb(now: Date): LearningDb {
     schemaVersion: SCHEMA_VERSION,
     profile: { ...userProfile },
     settings: structuredClone(defaultSettings),
+    engine: buildDefaultEngine(),
     entityStates,
     trainingAttempts,
     assessmentAttempts: buildSeedAssessments(),
@@ -111,7 +113,11 @@ function buildSeedAttempts(): TrainingAttempt[] {
   return learningRecords.map((record, index) => {
     const track = TRACK_OF_ACTIVITY[record.activity] ?? "vocabulary";
     const kind =
-      track === "speaking" ? "shadowing" : track === "grammar" ? "error-correction" : "multiple-choice";
+      track === "speaking"
+        ? "shadowing"
+        : track === "grammar"
+          ? "error-correction"
+          : "multiple-choice";
     const answers: ExerciseAnswer[] = Array.from({ length: record.items }, (_, i) => ({
       exerciseId: `ex_seed_${index}_${i}`,
       value: "",
@@ -137,7 +143,9 @@ function buildSeedAttempts(): TrainingAttempt[] {
       perKind: [{ kind, correct: record.correct, total: record.items }],
       answers,
       entityIds: record.entityIds,
-      startedAt: new Date(new Date(record.occurredAt).getTime() - record.minutes * 60000).toISOString(),
+      startedAt: new Date(
+        new Date(record.occurredAt).getTime() - record.minutes * 60000,
+      ).toISOString(),
       finishedAt: record.occurredAt,
     };
   });

@@ -60,10 +60,7 @@ pub async fn speech_stream_start(app: AppHandle) -> AppResult<()> {
 
 /// 追加一段音频，返回当前累计文本（可能还是空串）。
 #[tauri::command]
-pub async fn speech_stream_feed(
-    pcm_base64: String,
-    sample_rate: Option<u32>,
-) -> AppResult<String> {
+pub async fn speech_stream_feed(pcm_base64: String, sample_rate: Option<u32>) -> AppResult<String> {
     let rate = sample_rate.unwrap_or(16_000);
     blocking(move || speech_stream::feed(&pcm_base64, rate)).await
 }

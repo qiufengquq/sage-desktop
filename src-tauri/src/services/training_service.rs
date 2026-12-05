@@ -31,10 +31,7 @@ pub struct StartInput {
     pub difficulty: Option<f64>,
 }
 
-pub fn options(
-    conn: &rusqlite::Connection,
-    track: Option<&str>,
-) -> AppResult<Vec<TrainingOption>> {
+pub fn options(conn: &rusqlite::Connection, track: Option<&str>) -> AppResult<Vec<TrainingOption>> {
     exercise_repository::options(conn, track)
 }
 
@@ -68,7 +65,11 @@ pub fn start(tx: &Transaction<'_>, input: StartInput) -> AppResult<TrainingSessi
     let title = input
         .title
         .filter(|value| !value.trim().is_empty())
-        .or_else(|| picked.first().map(|exercise| exercise.prompt.instruction.clone()))
+        .or_else(|| {
+            picked
+                .first()
+                .map(|exercise| exercise.prompt.instruction.clone())
+        })
         .unwrap_or_else(|| "训练".to_string());
 
     let mut entity_ids: Vec<String> = Vec::new();
@@ -156,8 +157,13 @@ pub fn submit(
     for exercise in &snapshot.session.exercises {
         let answer = answer_by_id.get(exercise.id.as_str());
         let outcome = match answer {
-            Some(answer) => grading::score_answer(&exercise.kind, exercise.payload(), &answer.value),
-            None => grading::ScoreOutcome { correct: false, partial: 0.0 },
+            Some(answer) => {
+                grading::score_answer(&exercise.kind, exercise.payload(), &answer.value)
+            }
+            None => grading::ScoreOutcome {
+                correct: false,
+                partial: 0.0,
+            },
         };
         partial_by_exercise.insert(exercise.id.clone(), outcome.partial);
 
@@ -327,7 +333,9 @@ pub fn submit(
 
 fn entity_kind_map(conn: &rusqlite::Connection) -> AppResult<HashMap<String, String>> {
     let mut stmt = conn.prepare("SELECT id, kind FROM entities WHERE deprecated_at IS NULL")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
     let mut map = HashMap::new();
     for row in rows {
         let (id, kind) = row?;
@@ -347,8 +355,6 @@ fn create_id(prefix: &str) -> String {
         now.subsec_nanos() % 0xFFFFFF
     )
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -395,8 +401,12 @@ mod tests {
             .iter()
             .map(|exercise| ExerciseAnswer {
                 exercise_id: exercise.id.clone(),
-                value: exercise.payload().get("answer").cloned().unwrap_or(Json::Null),
-                correct: false,       // 故意给错的客户端判定，后端必须重新判分
+                value: exercise
+                    .payload()
+                    .get("answer")
+                    .cloned()
+                    .unwrap_or(Json::Null),
+                correct: false, // 故意给错的客户端判定，后端必须重新判分
                 partial_score: 0.0,
                 elapsed_ms: 1200,
             })
@@ -436,7 +446,10 @@ mod tests {
         assert_eq!(result.accuracy, 100);
         assert_eq!(result.score, 3.0);
         assert_eq!(result.answers.len(), 3);
-        assert!(result.answers.iter().all(|answer| answer.correct), "服务端应判定为正确");
+        assert!(
+            result.answers.iter().all(|answer| answer.correct),
+            "服务端应判定为正确"
+        );
 
         // 掌握度必须被写回，且进入复习队列
         db.with_conn(|conn| {
@@ -451,7 +464,8 @@ mod tests {
             }
             assert!(grew, "至少一个实体的掌握度应上升");
 
-            let events: i64 = conn.query_row("SELECT COUNT(*) FROM mastery_events", [], |row| row.get(0))?;
+            let events: i64 =
+                conn.query_row("SELECT COUNT(*) FROM mastery_events", [], |row| row.get(0))?;
             assert!(events > 0);
             Ok(())
         })
@@ -472,13 +486,18 @@ mod tests {
             .expect("second");
 
         assert_eq!(first.session_id, second.session_id);
-        assert_eq!(second.finished_at, first.finished_at, "重复提交应返回既有结果");
+        assert_eq!(
+            second.finished_at, first.finished_at,
+            "重复提交应返回既有结果"
+        );
         assert!(!first.duplicate, "首次提交不应标记为重复");
         assert!(second.duplicate, "回读既有结果应标记为重复");
 
         db.with_conn(|conn| {
             let sessions: i64 =
-                conn.query_row("SELECT COUNT(*) FROM training_sessions", [], |row| row.get(0))?;
+                conn.query_row("SELECT COUNT(*) FROM training_sessions", [], |row| {
+                    row.get(0)
+                })?;
             assert_eq!(sessions, 1, "不能重复计分");
             Ok(())
         })
@@ -506,7 +525,10 @@ mod tests {
         assert_eq!(result.accuracy, 0);
         assert_eq!(result.xp, 0);
         assert_eq!(result.answers.len(), 0, "未作答不产生答案行");
-        assert_eq!(result.weak_entity_ids.len(), session.target_entity_ids.len());
+        assert_eq!(
+            result.weak_entity_ids.len(),
+            session.target_entity_ids.len()
+        );
     }
 
     #[test]
@@ -519,8 +541,8 @@ mod tests {
             .map(|exercise| ExerciseAnswer {
                 exercise_id: exercise.id.clone(),
                 value: Json::String("zzz".to_string()),
-                correct: true,        // 客户端谎报正确
-                partial_score: 1.0,   // 客户端谎报满分
+                correct: true,      // 客户端谎报正确
+                partial_score: 1.0, // 客户端谎报满分
                 elapsed_ms: 500,
             })
             .collect();

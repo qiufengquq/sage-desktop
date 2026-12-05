@@ -9,7 +9,7 @@ pub mod services;
 pub mod state;
 
 use ai::commands as ai_commands;
-use commands::{app, knowledge, learning, speech, user};
+use commands::{app, engine, knowledge, learning, speech, user};
 use state::AppState;
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::Manager;
@@ -66,6 +66,11 @@ pub fn run() {
             // 复习
             learning::review_queue,
             learning::review_submit,
+            // 学习引擎：学习模型 / 学习方法 / AI 人设
+            engine::engine_snapshot,
+            engine::engine_activate,
+            engine::engine_import,
+            engine::engine_remove,
             // AI 练习草案（仅编排知识库已有条目）
             learning::practice_draft,
             // 语音输入：本地词库纠错 + 内置离线识别 + 流式边说边出字

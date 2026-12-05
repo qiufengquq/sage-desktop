@@ -36,8 +36,9 @@ fn row_to_exercise(row: &Row<'_>) -> rusqlite::Result<Exercise> {
 
 /// 把 `exercise_entities` 填进题目（前端用 `entityIds` 做掌握度回写与跳转）
 fn attach_entities(conn: &Connection, exercise: &mut Exercise) -> AppResult<()> {
-    let mut stmt =
-        conn.prepare("SELECT entity_id FROM exercise_entities WHERE exercise_id = ?1 ORDER BY entity_id")?;
+    let mut stmt = conn.prepare(
+        "SELECT entity_id FROM exercise_entities WHERE exercise_id = ?1 ORDER BY entity_id",
+    )?;
     let rows = stmt.query_map([exercise.id.as_str()], |row| row.get::<_, String>(0))?;
     let mut ids = Vec::new();
     for row in rows {

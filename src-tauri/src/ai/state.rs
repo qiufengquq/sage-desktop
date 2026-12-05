@@ -304,7 +304,10 @@ mod tests {
         .expect("init");
 
         let view = state.snapshot();
-        assert_eq!(view.status, "ready", "没有 Provider 也应就绪，只是无法发请求");
+        assert_eq!(
+            view.status, "ready",
+            "没有 Provider 也应就绪，只是无法发请求"
+        );
         assert!(view.providers.is_empty());
         assert!(view.default_provider.is_none());
         assert!(state.engine().is_ok());

@@ -21,7 +21,7 @@ use rusqlite::{Connection, Transaction, TransactionBehavior};
 use crate::error::{AppError, AppResult};
 
 /// 当前程序的数据库结构版本（与最后一个迁移文件一致）
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 /// 数据库文件名
 pub const DB_FILE_NAME: &str = "sage.db";
@@ -173,8 +173,10 @@ mod tests {
     use super::*;
 
     fn count(conn: &Connection, table: &str) -> i64 {
-        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
-            .expect("count")
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .expect("count")
     }
 
     #[test]
@@ -189,8 +191,8 @@ mod tests {
                 [],
                 |row| row.get(0),
             )?;
-            // 38 张业务表 + schema_migrations（0004 新增 speech_lexicon / speech_corrections）
-            assert_eq!(tables, 39, "表数量与设计不符");
+            // 42 张业务表 + schema_migrations（0005 新增学习引擎四张表）
+            assert_eq!(tables, 43, "表数量与设计不符");
 
             let views: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'view'",
@@ -209,17 +211,21 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         let first = Database::open(&path).expect("first open");
-        first.with_conn(|conn| {
-            assert_eq!(count(conn, "schema_migrations"), SCHEMA_VERSION);
-            Ok(())
-        }).expect("first");
+        first
+            .with_conn(|conn| {
+                assert_eq!(count(conn, "schema_migrations"), SCHEMA_VERSION);
+                Ok(())
+            })
+            .expect("first");
         drop(first);
 
         let second = Database::open(&path).expect("second open");
-        second.with_conn(|conn| {
-            assert_eq!(count(conn, "schema_migrations"), SCHEMA_VERSION, "重复迁移");
-            Ok(())
-        }).expect("second");
+        second
+            .with_conn(|conn| {
+                assert_eq!(count(conn, "schema_migrations"), SCHEMA_VERSION, "重复迁移");
+                Ok(())
+            })
+            .expect("second");
 
         drop(second);
         let _ = std::fs::remove_file(&path);
@@ -231,7 +237,8 @@ mod tests {
         db.with_conn(|conn| {
             metadata_set(conn, "tx_probe", "before")?;
             Ok(())
-        }).expect("seed");
+        })
+        .expect("seed");
 
         let outcome: AppResult<()> = db.with_tx(|tx| {
             metadata_set(tx, "tx_probe", "after")?;
@@ -244,7 +251,8 @@ mod tests {
             assert_eq!(value, "before", "回滚后不应残留写入");
             assert_eq!(read_revision(conn)?, 0, "回滚不应递增修订号");
             Ok(())
-        }).expect("verify");
+        })
+        .expect("verify");
     }
 
     #[test]
@@ -254,11 +262,13 @@ mod tests {
             db.with_tx(|tx| {
                 metadata_set(tx, "probe", "x")?;
                 Ok(())
-            }).expect("tx");
+            })
+            .expect("tx");
             db.with_conn(|conn| {
                 assert_eq!(read_revision(conn)?, expected);
                 Ok(())
-            }).expect("rev");
+            })
+            .expect("rev");
         }
     }
 }

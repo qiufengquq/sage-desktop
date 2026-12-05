@@ -1,4 +1,5 @@
 import type { LearningDb } from "@/types";
+import { normalizeEngine } from "@/services/mock/engine";
 import { SCHEMA_VERSION } from "./seed";
 
 /**
@@ -44,7 +45,8 @@ export function parseDb(raw: unknown): LearningDb | null {
   if (!Array.isArray(candidate.masteryEvents)) return null;
   if (!candidate.settings) return null;
 
-  return candidate as LearningDb;
+  // 学习引擎是后加的字段：旧快照没有它，补齐即可，不能因此丢弃学习记录
+  return { ...candidate, engine: normalizeEngine(candidate.engine) } as LearningDb;
 }
 
 export function createLocalRepository(storage: Storage | null = safeStorage()): LearningRepository {
