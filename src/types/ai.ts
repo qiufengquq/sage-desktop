@@ -59,6 +59,19 @@ export interface AiProviderInput {
   apiKey?: string | null;
 }
 
+/**
+ * 拉取可用模型列表的入参。
+ *
+ * - 已保存的 Provider 只需 `providerId`，密钥由 Rust 侧读取；
+ * - 尚未保存的新配置传 `baseUrl` / `protocol` 与刚填的 `apiKey`。
+ */
+export interface AiModelQueryInput {
+  providerId?: string;
+  baseUrl?: string;
+  protocol?: AiProtocol | string;
+  apiKey?: string;
+}
+
 export interface AiProbeResult {
   providerId: string;
   model: string;

@@ -9,6 +9,7 @@
 import type { ApiResult } from "@/types";
 import type {
   AiCompletionResult,
+  AiModelQueryInput,
   AiProbeResult,
   AiProviderInput,
   AiProviderView,
@@ -53,6 +54,17 @@ export function deleteProvider(providerId: string): Promise<ApiResult<boolean>> 
 export function testProvider(providerId?: string): Promise<ApiResult<AiProbeResult>> {
   return serve(COMMANDS.aiProviderTest, async () => denyInMock(), {
     args: { providerId },
+  });
+}
+
+/**
+ * 拉取服务商的可用模型列表（`GET {baseUrl}/models`）。
+ *
+ * 密钥只在本次请求内使用，不落页面状态；返回的只有模型标识。
+ */
+export function listModels(input: AiModelQueryInput = {}): Promise<ApiResult<string[]>> {
+  return serve(COMMANDS.aiProviderModels, async () => denyInMock(), {
+    args: { ...input },
   });
 }
 

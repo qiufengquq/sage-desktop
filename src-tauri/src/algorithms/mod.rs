@@ -8,6 +8,7 @@ pub mod grading;
 pub mod layout;
 pub mod mastery;
 pub mod selection;
+pub mod speech;
 pub mod srs;
 pub mod util;
 pub mod xp;

@@ -169,6 +169,126 @@ pub async fn ai_provider_test(
     }
 }
 
+/// 获取服务商的可用模型列表：`GET {base_url}/models`。
+///
+/// - 已保存的 Provider 可以不传密钥（从本机凭据文件读取）；
+/// - 还没保存的新配置，前端把自己刚填的密钥传进来，密钥只在本次请求内使用；
+/// - 只返回模型标识，不返回任何上游原始响应，避免把密钥或内部字段带到页面。
+#[tauri::command]
+pub async fn ai_provider_models(
+    app: AppHandle,
+    provider_id: Option<String>,
+    base_url: Option<String>,
+    protocol: Option<String>,
+    api_key: Option<String>,
+) -> AppResult<Vec<String>> {
+    let ai = app.state::<AppState>().ai.clone();
+    let saved = provider_id
+        .as_deref()
+        .and_then(|id| ai.snapshot().providers.into_iter().find(|item| item.id == id));
+
+    let base_url = base_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| saved.as_ref().map(|item| item.base_url.clone()))
+        .ok_or_else(|| AppError::invalid("请先填写 Base URL"))?;
+
+    let raw_protocol = protocol
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| saved.as_ref().map(|item| item.protocol.clone()))
+        .unwrap_or_else(|| "openai-compatible".to_string());
+    let protocol = normalize_protocol(&raw_protocol);
+
+    let api_key = match api_key.map(|value| value.trim().to_string()).filter(|value| !value.is_empty()) {
+        Some(value) => value,
+        None => {
+            let provider_id = provider_id
+                .as_deref()
+                .ok_or_else(|| AppError::new("unauthorized", "请先填写 API Key"))?;
+            secrets::load(ai.data_dir())?
+                .get(provider_id)
+                .cloned()
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| AppError::new("unauthorized", "还没有保存该 Provider 的密钥"))?
+        }
+    };
+
+    let client = reqwest::Client::builder()
+        .user_agent(format!("sage/{}", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|err| AppError::internal(format!("初始化 HTTP 客户端失败：{err}")))?;
+
+    let url = format!("{}/models", base_url.trim_end_matches('/'));
+    let request = if protocol == "anthropic" {
+        client
+            .get(&url)
+            .header("x-api-key", api_key)
+            .header("anthropic-version", "2023-06-01")
+    } else {
+        client.get(&url).bearer_auth(api_key)
+    };
+
+    let response = request
+        .send()
+        .await
+        .map_err(|err| AppError::new("unavailable", format!("请求模型列表失败：{err}")))?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let code = match status.as_u16() {
+            401 | 403 => "unauthorized",
+            429 => "rate_limited",
+            _ => "unavailable",
+        };
+        return Err(AppError::new(
+            code,
+            format!("服务商返回 HTTP {}，请检查密钥与地址", status.as_u16()),
+        ));
+    }
+
+    let body: Value = response
+        .json()
+        .await
+        .map_err(|_| AppError::new("unavailable", "服务商返回的模型列表不是合法 JSON"))?;
+
+    Ok(model_ids_from(&body))
+}
+
+/// 兼容三种常见结构：
+///   `{ "data": [{ "id": "..." }] }`（OpenAI / Anthropic）
+///   `{ "models": [{ "name": "..." }] }`（Ollama / 部分自建服务）
+///   `["model-a", "model-b"]`
+fn model_ids_from(body: &Value) -> Vec<String> {
+    let list = body
+        .as_array()
+        .or_else(|| body.get("data").and_then(Value::as_array))
+        .or_else(|| body.get("models").and_then(Value::as_array))
+        .cloned()
+        .unwrap_or_default();
+
+    let mut ids: Vec<String> = list
+        .iter()
+        .filter_map(|item| {
+            item.as_str()
+                .map(str::to_string)
+                .or_else(|| item.get("id").and_then(Value::as_str).map(str::to_string))
+                .or_else(|| item.get("name").and_then(Value::as_str).map(str::to_string))
+                .or_else(|| item.get("model").and_then(Value::as_str).map(str::to_string))
+        })
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
 /* -------------------------------- 一次性请求 ------------------------------- */
 
 #[tauri::command]
@@ -391,5 +511,22 @@ mod tests {
     fn empty_prompt_is_rejected_before_routing() {
         let outcome = build_request("   ", None, None);
         assert!(outcome.is_err());
+    }
+
+    #[test]
+    fn model_ids_support_openai_anthropic_and_ollama_payloads() {
+        let openai = json!({"object": "list", "data": [{"id": "gpt-4o"}, {"id": "gpt-4o-mini"}]});
+        assert_eq!(model_ids_from(&openai), vec!["gpt-4o", "gpt-4o-mini"]);
+
+        let anthropic = json!({"data": [{"id": "claude-sonnet-4", "type": "model"}]});
+        assert_eq!(model_ids_from(&anthropic), vec!["claude-sonnet-4"]);
+
+        let ollama = json!({"models": [{"name": "llama3.2:latest"}, {"model": "qwen2.5:7b"}]});
+        assert_eq!(model_ids_from(&ollama), vec!["llama3.2:latest", "qwen2.5:7b"]);
+
+        let plain = json!(["b-model", "a-model", "a-model"]);
+        assert_eq!(model_ids_from(&plain), vec!["a-model", "b-model"]);
+
+        assert!(model_ids_from(&json!({"error": "unauthorized"})).is_empty());
     }
 }

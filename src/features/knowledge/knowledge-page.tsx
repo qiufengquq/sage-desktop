@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { KnowledgeGraph } from "./components/knowledge-graph";
 import { KnowledgeDetailPanel } from "./components/knowledge-detail-panel";
+import { AnalyticsSection } from "@/features/analytics/analytics-section";
 
 type ViewMode = "graph" | "list";
 
@@ -253,6 +254,9 @@ export function KnowledgePage() {
           </aside>
         </div>
       )}
+
+      {/* 学习数据并入知识库，作为下方的补充区块，不再单独占一个页面 */}
+      <AnalyticsSection className="mt-8 border-t border-line pt-7" />
     </PageContainer>
   );
 }

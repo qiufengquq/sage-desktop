@@ -27,3 +27,10 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# 本地 AI 联调密钥与日志：只留在本机，任何情况下都不入库
+dev-server.log
+.dev-server.log
+provider-keys.json
+*.key
+.ai-local/

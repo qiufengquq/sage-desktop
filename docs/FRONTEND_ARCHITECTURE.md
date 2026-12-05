@@ -112,6 +112,7 @@ services/api/transport.ts
 | 路径 | 页面 |
 |---|---|
 | `/` | Dashboard |
+| `/chat` | AI 对话（一级导航；知识库内练习草案 + 对话） |
 | `/assessment` | Assessment |
 | `/planner` | AI Planner |
 | `/analytics` | Learning Analytics |

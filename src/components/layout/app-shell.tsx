@@ -1,13 +1,17 @@
-import { Outlet } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import { useCallback } from "react";
 import { useUiStore } from "@/app/store/ui-store";
 import { useHotkey } from "@/hooks/use-hotkey";
+import { cn } from "@/lib/utils";
 import { AppSidebar } from "./app-sidebar";
 import { AppHeader } from "./app-header";
 import { CommandPalette } from "./command-palette";
 
 export function AppShell() {
+  const navigate = useNavigate();
   const setCommandOpen = useUiStore((s) => s.setCommandOpen);
+  const mobileSidebarOpen = useUiStore((s) => s.sidebarMobileOpen);
+  const setMobileSidebarOpen = useUiStore((s) => s.setSidebarMobileOpen);
 
   const openCommand = useCallback(
     (event: KeyboardEvent) => {
@@ -17,8 +21,18 @@ export function AppShell() {
     [setCommandOpen],
   );
 
+  const openChat = useCallback(
+    (event: KeyboardEvent) => {
+      event.preventDefault();
+      navigate("/chat");
+    },
+    [navigate],
+  );
+
   useHotkey({ key: "k", meta: true }, openCommand);
   useHotkey({ key: "k", ctrl: true }, openCommand);
+  useHotkey({ key: "j", meta: true }, openChat);
+  useHotkey({ key: "j", ctrl: true }, openChat);
 
   return (
     <div className="flex h-screen overflow-hidden bg-paper text-ink">
@@ -36,6 +50,17 @@ export function AppShell() {
       >
         跳到主内容
       </a>
+      {/* 移动端抽屉遮罩：始终挂载以便做淡入淡出，桌面端隐藏 */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={() => setMobileSidebarOpen(false)}
+        className={cn(
+          "fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px] transition-opacity duration-200 lg:hidden",
+          mobileSidebarOpen ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+      />
       <AppSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader />

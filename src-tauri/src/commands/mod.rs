@@ -3,6 +3,7 @@
 pub mod app;
 pub mod knowledge;
 pub mod learning;
+pub mod speech;
 pub mod user;
 
 use std::sync::Arc;

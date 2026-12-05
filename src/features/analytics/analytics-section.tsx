@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { ArrowRight, CalendarRange } from "lucide-react";
 import type { AnalyticsData, DailyStat } from "@/types";
@@ -7,8 +7,7 @@ import { useQuery } from "@/hooks/use-query";
 import { formatMonthDay, formatDateShort } from "@/lib/date";
 import { formatMinutes } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { PageContainer } from "@/components/common/page-container";
-import { PageHeader, SectionHeader } from "@/components/common/page-header";
+import { SectionHeader } from "@/components/common/page-header";
 import { ErrorState, LoadingState } from "@/components/common/states";
 import { ChartCard } from "@/components/common/chart-card";
 import { StatCard } from "@/components/common/stat-card";
@@ -36,7 +35,11 @@ function accuracyDeltaOf(daily: DailyStat[]): number {
   return later - earlier;
 }
 
-export function AnalyticsPage() {
+/**
+ * 学习数据：知识库页面底部的内嵌区块。
+ * 不再单独占一个路由/页面，图表与知识库共用同一页。
+ */
+export function AnalyticsSection({ className }: { className?: string }) {
   const navigate = useNavigate();
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const { data, error, reload, initial, loading } = useQuery(
@@ -44,19 +47,33 @@ export function AnalyticsPage() {
     [range],
   );
 
+  // 从复习总结等入口跳转过来时，直接落到这一区块
+  useEffect(() => {
+    if (window.location.hash !== "#analytics") return;
+    document.getElementById("analytics")?.scrollIntoView({ block: "start" });
+  }, []);
+
   return (
-    <PageContainer>
-      <PageHeader
-        title="学习数据"
-        description="所有图表都由每日学习记录计算得出，没有为了好看而生成的曲线。切换时间范围会重新聚合。"
-        meta={
+    <section
+      id="analytics"
+      aria-labelledby="analytics-title"
+      className={cn("scroll-mt-4", className)}
+    >
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="analytics-title" className="type-section-title text-ink">
+            学习数据
+          </h2>
+          <p className="mt-0.5 max-w-[64ch] text-[12.5px] text-ink-muted">
+            所有图表都由每日学习记录计算得出，没有为了好看而生成的曲线。切换时间范围会重新聚合。
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-1 text-2xs text-ink-muted">
             <CalendarRange className="size-3" />
-            统计区间：最近 {range} 天
+            最近 {range} 天
           </span>
-        }
-        actions={
-          <div className="flex rounded-md bg-sunken p-0.5" role="group" aria-label="时间范围">
+          <div className="flex rounded-md bg-sunken p-0.5" role="group" aria-label="学习数据时间范围">
             {RANGES.map((option) => (
               <button
                 key={option}
@@ -74,8 +91,8 @@ export function AnalyticsPage() {
               </button>
             ))}
           </div>
-        }
-      />
+        </div>
+      </div>
 
       {initial && <LoadingState variant="chart" className="mb-4" />}
       {error && <ErrorState error={error} onRetry={reload} />}
@@ -132,7 +149,7 @@ export function AnalyticsPage() {
           </div>
         </div>
       )}
-    </PageContainer>
+    </section>
   );
 }
 
@@ -433,4 +450,3 @@ function MasteredSection({
     </section>
   );
 }
-

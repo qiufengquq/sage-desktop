@@ -89,17 +89,17 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 
 | 命令 | 入参 | 返回 | 状态 |
 |---|---|---|---|
-| `dashboard_snapshot` | — | `DashboardData` | ⏳ 占位 |
-| `analytics_query` | `range: 7｜14｜30` | `AnalyticsData` | ⏳ 占位 |
+| `dashboard_snapshot` | — | `DashboardData` | ✅（训练/测评/复习/学习态 + 计划，全部来自 SQLite） |
+| `analytics_query` | `range: 7｜14｜30` | `AnalyticsData` | ✅（每日/每周/趋势/遗忘曲线/时段，全部来自 SQLite） |
 
 ### AI 规划
 
 | 命令 | 入参 | 返回 | 状态 |
 |---|---|---|---|
-| `plan_get` | — | `StudyPlan` | ⏳ 占位 |
-| `plan_regenerate` | — | `StudyPlan` | ⏳ 占位 |
-| `plan_apply_difficulty` | `level: number` | `StudyPlan` | ⏳ 占位 |
-| `plan_toggle_item` | `itemId: string` | `PlanItem[]` | ⏳ 占位 |
+| `plan_get` | — | `StudyPlan` | ✅（读 `study_plans` 系列；当天无计划时按规则生成并落库） |
+| `plan_regenerate` | — | `StudyPlan` | ✅（依据到期量、能力画像、最近正确率重算，保留已完成项） |
+| `plan_apply_difficulty` | `level: number` | `StudyPlan` | ✅（写入 `difficulty_override`） |
+| `plan_toggle_item` | `itemId: string` | `PlanItem[]` | ✅（只改 `status`，读回当天计划项） |
 
 ### AI（SAGE Intelligence，1.0.1 新增）
 
@@ -112,6 +112,7 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 | `ai_provider_upsert` | `provider: AiProviderInput` | `AiProviderView` | ✅ **SQLite**（密钥写入独立文件） |
 | `ai_provider_delete` | `providerId` | `boolean` | ✅ **SQLite + 文件** |
 | `ai_provider_test` | `providerId?` | `AiProbeResult` | ✅（一次极小真实请求探测） |
+| `ai_provider_models` | `providerId?, baseUrl?, protocol?, apiKey?` | `string[]` | ✅（`GET {baseUrl}/models`，只返回模型标识） |
 | `ai_complete` | `prompt, providerId?, model?, system?` | `AiCompletionResult` | ✅ |
 | `ai_stream_start` | 同上 | `AiStreamHandle` | ✅（事件流） |
 | `ai_stream_cancel` | `requestId` | `boolean` | ✅（协作式取消） |
@@ -178,6 +179,37 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 > 幂等：`submissionId` 非空且已存在时直接回放既有结果，不重复排期、不重复发 XP。
 > `review_logs.xp` 是 XP 的唯一来源（`training_sessions.xp + review_logs.xp` 求和得等级），
 > 因此"发 XP"就是写这一列，不需要额外的计数器表。
+
+### AI 练习草案
+
+| 命令 | 入参 | 返回 | 状态 |
+|---|---|---|---|
+| `practice_draft` | — | `PracticeDraft` | ✅ **SQLite**（只编排知识库已有条目与既有题型入口） |
+
+> 生成约束：来源条目必须存在于 `knowledge_index`，题型与入口只取自
+> `training_options`；不新增题库、不落库，作答仍走 `training_start` / `review_queue`。
+> 词汇段落按约 30% 新词挑选，其余从到期 / 薄弱条目补齐。
+> 这个任务只做"编排"，不调用远端模型；后续的"AI 生成技能文档"模块另行接入。
+
+### 语音输入
+
+| 命令 | 入参 | 返回 | 状态 |
+|---|---|---|---|
+| `speech_recognize` | `text`, `contextEntityIds?`, `page?` | `SpeechRecognition` | ✅ **SQLite**（本地发音词库 + 上下文纠错） |
+| `speech_transcribe` | `providerId?`, `model?`, `mime`, `audioBase64` | `SpeechTranscription` | ✅ **桌面端**（服务商 `/audio/transcriptions`） |
+
+> 识别策略：
+> - 词库 `speech_lexicon` 只从 `vocabulary` 同步，不生成词库外的词；
+> - 音近匹配（v/w、th/s、l/r、清浊辅音）+ 字符 n-gram 向量检索 + 上下文加权；
+> - 上下文来自当前练习草案的 `entityId`，到期复习词额外加权；
+> - 每次纠正写 `speech_corrections`，供后续个性化排序。
+>
+> 声学识别由引擎负责：WebView2 没有 Web Speech 时，前端用 `MediaRecorder`
+> 录音并调用 `speech_transcribe`；服务商必须支持 OpenAI 兼容的
+> `/audio/transcriptions`（如 `whisper-1`）。
+>
+> 麦克风权限：Tauri 已在 `on_permission_request` 中放行 `Microphone`；
+> 若仍提示被拒绝，需要 Windows「隐私和安全性 → 麦克风」允许桌面应用访问。
 
 ---
 

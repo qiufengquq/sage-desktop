@@ -4,9 +4,13 @@
 //! 保证前端拿到的 JSON 与 `src/types/*.ts` 完全一致（不需要前端做任何转换）。
 
 pub mod ai;
+pub mod ai_practice;
 pub mod assessment;
+pub mod dashboard;
 pub mod exercise;
 pub mod knowledge;
+pub mod plan;
 pub mod review;
+pub mod speech;
 pub mod state;
 pub mod user;

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Dumbbell, Loader2, Mic, SpellCheck, SquareStack } from "lucide-react";
 import { toast } from "sonner";
 import type { ApiError, ExerciseAnswer, ExerciseKind, ExerciseResult, TrainingSession, TrainingTrack } from "@/types";
-import { trainingService } from "@/services/api";
+import { practiceService, trainingService } from "@/services/api";
 import { useQuery } from "@/hooks/use-query";
 import { PageContainer } from "@/components/common/page-container";
 import { PageHeader } from "@/components/common/page-header";
@@ -12,6 +12,7 @@ import { ExerciseCard } from "@/components/common/exercise-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrainingSessionRunner } from "./components/training-session";
 import { TrainingResultView } from "./components/training-result";
+import { PracticeDraftPanel } from "@/components/common/practice-draft-panel";
 
 const TRACKS: { id: TrainingTrack; label: string; icon: typeof Mic; description: string }[] = [
   {
@@ -53,6 +54,9 @@ export function TrainingPage() {
     (opts) => trainingService.getTrainingOptions(undefined, opts),
     [],
   );
+
+  // 练习草案只读：从知识库已有条目里编排，题型与入口复用下方训练卡片
+  const { data: draft } = useQuery((opts) => practiceService.getPracticeDraft(opts), []);
 
   const start = useCallback(async (kind: ExerciseKind, track: TrainingTrack, title?: string) => {
     setBusy(true);
@@ -164,6 +168,17 @@ export function TrainingPage() {
           </>
         }
       />
+
+      {draft && (
+        <div className="mb-5">
+          <PracticeDraftPanel
+            draft={draft}
+            disabled={busy}
+            onStartTraining={(kind, track) => void start(kind, track)}
+            onReview={() => navigate("/review")}
+          />
+        </div>
+      )}
 
       {initial && <LoadingState variant="cards" rows={6} />}
       {error && <ErrorState error={error} onRetry={reload} />}

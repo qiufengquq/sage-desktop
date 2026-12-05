@@ -1,5 +1,13 @@
 import { Link, useLocation } from "react-router";
-import { ChevronRight, HardDrive, Moon, PanelLeftOpen, Search, Sun } from "lucide-react";
+import {
+  ChevronRight,
+  HardDrive,
+  Menu,
+  Moon,
+  PanelLeftOpen,
+  Search,
+  Sun,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/app/store/ui-store";
 import { useLearningSummary } from "@/hooks/use-learning-summary";
@@ -14,15 +22,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { findNavItem } from "./nav-config";
+import { findNavPage } from "./nav-config";
 
 export function AppHeader() {
   const { pathname } = useLocation();
-  const current = findNavItem(pathname);
+  const { item: current, parent } = findNavPage(pathname);
   const theme = useUiStore((s) => s.theme);
   const toggleTheme = useUiStore((s) => s.toggleTheme);
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const mobileSidebarOpen = useUiStore((s) => s.sidebarMobileOpen);
+  const setMobileSidebarOpen = useUiStore((s) => s.setSidebarMobileOpen);
   const setCommandOpen = useUiStore((s) => s.setCommandOpen);
   const { profile } = useLearningSummary();
   const avatarLetter = profile.displayName.trim().slice(0, 1) || "S";
@@ -35,8 +45,30 @@ export function AppHeader() {
 
   return (
     <header className="flex h-(--header-h) shrink-0 items-center gap-3 border-b border-line bg-paper px-4">
+      {/* 移动端入口：呼出侧边抽屉 */}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => setMobileSidebarOpen(true)}
+        className="lg:hidden"
+        aria-label="打开导航菜单"
+        aria-expanded={mobileSidebarOpen}
+        aria-controls="app-sidebar"
+      >
+        <Menu />
+      </Button>
+
+      {/* 桌面端折叠后，在顶栏提供展开入口 */}
       {collapsed && (
-        <Button variant="ghost" size="icon-sm" onClick={toggleSidebar} aria-label="展开侧边导航">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={toggleSidebar}
+          className="hidden lg:inline-flex"
+          aria-label="展开侧边导航"
+          aria-expanded={false}
+          aria-controls="app-sidebar"
+        >
           <PanelLeftOpen />
         </Button>
       )}
@@ -49,6 +81,17 @@ export function AppHeader() {
           Sage
         </Link>
         <ChevronRight className="size-3 shrink-0 text-ink-muted/60" />
+        {parent && (
+          <>
+            <Link
+              to={parent.path}
+              className="shrink-0 text-ink-muted transition-colors hover:text-ink"
+            >
+              {parent.label}
+            </Link>
+            <ChevronRight className="size-3 shrink-0 text-ink-muted/60" />
+          </>
+        )}
         <span className="truncate font-medium text-ink">{current.label}</span>
         <span className="hidden truncate text-2xs text-ink-muted lg:inline">
           {current.labelEn}

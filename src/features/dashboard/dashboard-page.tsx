@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router";
-import { ArrowRight, LineChart } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { PlanItemAction } from "@/types";
 import { dashboardService } from "@/services/api";
 import { planActionRoute, trainingRoute } from "@/lib/plan-target";
@@ -10,6 +10,8 @@ import { PageContainer } from "@/components/common/page-container";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState, LoadingState } from "@/components/common/states";
 import { ProgressCard } from "@/components/common/progress-card";
+import { ModuleLinks } from "@/components/common/module-links";
+import { HOME_MODULES } from "@/components/layout/nav-config";
 import { MetricBand } from "./components/metric-band";
 import { TodayTasks } from "./components/today-tasks";
 import { AiNudge, ReviewPanel } from "./components/review-panel";
@@ -30,33 +32,32 @@ export function DashboardPage() {
   return (
     <PageContainer>
       <PageHeader
-        title={`${greeting()}，一舟`}
-        description={`${formatDateShort(new Date())} ${formatWeekday(new Date())} · 当前 B1，目标 B2。今天还有 ${
+        title={greeting()}
+        description={`${formatDateShort(new Date())} ${formatWeekday(new Date())} · 今天还有 ${
           data ? data.tasks.filter((t) => t.status !== "done").length : "—"
         } 项任务待完成。`}
         actions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => navigate("/analytics")}
-              aria-label="查看学习数据"
-            >
-              <LineChart />
-              学习数据
-            </Button>
-            <Button
-              disabled={!nextTask}
-              onClick={() => (nextTask ? openAction(nextTask.action) : undefined)}
-            >
-              开始今日训练
-              <ArrowRight />
-            </Button>
-          </>
+          <Button
+            disabled={!nextTask}
+            onClick={() => (nextTask ? openAction(nextTask.action) : undefined)}
+          >
+            开始今日训练
+            <ArrowRight />
+          </Button>
         }
       />
 
       {initial && <LoadingState variant="cards" rows={4} className="mb-6" />}
       {error && <ErrorState error={error} onRetry={reload} className="mb-6" />}
+
+      {/* 测评 / 复习 / 训练归档在首页内部 */}
+      <div className="mb-7">
+        <ModuleLinks
+          title="学习模块"
+          description="测评、复习与训练都从这里进入"
+          modules={HOME_MODULES}
+        />
+      </div>
 
       {data && (
         <>

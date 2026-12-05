@@ -117,17 +117,22 @@ impl AiState {
                 let cfg = config::build(self.storage_root(), &records, &keys)?;
                 store.apply(cfg).map_err(core_error)?;
                 self.install_views(&records, &keys);
-                let mut inner = self.lock_inner();
-                inner.status = Status::Ready;
-                inner.last_error = None;
+                {
+                    // 必须先释放 inner 锁：snapshot() 会再次获取它，否则自死锁
+                    let mut inner = self.lock_inner();
+                    inner.status = Status::Ready;
+                    inner.last_error = None;
+                }
                 Ok(self.snapshot())
             }
             None => {
                 self.install(conn)?;
-                let mut inner = self.lock_inner();
-                inner.status = Status::Ready;
-                inner.started_at = Some(now_iso());
-                inner.last_error = None;
+                {
+                    let mut inner = self.lock_inner();
+                    inner.status = Status::Ready;
+                    inner.started_at = Some(now_iso());
+                    inner.last_error = None;
+                }
                 Ok(self.snapshot())
             }
         }
@@ -310,5 +315,50 @@ mod tests {
         let state = AiState::new(temp_dir("cancel"));
         assert!(!state.cancel_stream("missing"));
         assert_eq!(state.active_streams(), 0);
+    }
+
+    /// 回归：`reload` 曾持有 inner 锁时调用 `snapshot()`，而 `snapshot()` 会再次
+    /// 获取同一把锁 → 保存 Provider 时永久卡死（保存事务也因此不提交）。
+    #[test]
+    fn reload_does_not_self_deadlock() {
+        let db = std::sync::Arc::new(Database::open_in_memory().expect("open"));
+        let state = std::sync::Arc::new(AiState::new(temp_dir("reload")));
+        db.with_conn(|conn| {
+            state.initialize(conn);
+            Ok(())
+        })
+        .expect("init");
+        secrets::apply(state.data_dir(), "deepseek", Some("sk-test")).expect("写密钥");
+
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let worker_db = std::sync::Arc::clone(&db);
+        let worker_state = std::sync::Arc::clone(&state);
+        std::thread::spawn(move || {
+            let outcome = worker_db.with_tx(|tx| {
+                ai_repository::upsert(
+                    tx,
+                    &AiProviderRecord {
+                        id: "deepseek".to_string(),
+                        display_name: "DeepSeek".to_string(),
+                        protocol: "openai-compatible".to_string(),
+                        base_url: "https://api.deepseek.com".to_string(),
+                        enabled: true,
+                        default_model: Some("deepseek-chat".to_string()),
+                        models: vec!["deepseek-chat".to_string()],
+                        has_api_key: true,
+                        updated_at: "2026-12-05T00:00:00.000Z".to_string(),
+                    },
+                )?;
+                worker_state.reload(tx)
+            });
+            let _ = done_tx.send(outcome.map(|view| view.status));
+        });
+
+        let status = done_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("reload 不应阻塞（出现自死锁）")
+            .expect("reload 应成功");
+        assert_eq!(status, "ready");
+        assert_eq!(state.snapshot().providers.len(), 1);
     }
 }

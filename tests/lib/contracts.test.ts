@@ -20,18 +20,7 @@ describe("命令能力声明", () => {
       .map(([name]) => name)
       .sort();
 
-    expect(planned).toEqual(
-      [
-        "analytics_query",
-        "dashboard_snapshot",
-        "local_data_clear",
-        "plan_apply_difficulty",
-        "plan_get",
-        "plan_regenerate",
-        "plan_toggle_item",
-        "sync_trigger",
-      ].sort(),
-    );
+    expect(planned).toEqual(["local_data_clear", "sync_trigger"].sort());
   });
 
   it("已接线的命令才走后端", () => {
@@ -43,9 +32,17 @@ describe("命令能力声明", () => {
     // 1.0.1：AI 命令已由 Rust 实现（非桌面环境由 service 层返回 unavailable）
     expect(isBackendReady(COMMANDS.aiStatus)).toBe(true);
     expect(isBackendReady(COMMANDS.aiProviderUpsert)).toBe(true);
+    expect(isBackendReady(COMMANDS.aiProviderModels)).toBe(true);
     expect(isBackendReady(COMMANDS.aiStreamStart)).toBe(true);
 
-    expect(isBackendReady(COMMANDS.dashboardSnapshot)).toBe(false);
+    // 首页与学习规划：改为直接从 SQLite 聚合，不再回退 mock 演示数据
+    expect(isBackendReady(COMMANDS.dashboardSnapshot)).toBe(true);
+    expect(isBackendReady(COMMANDS.planGet)).toBe(true);
+    expect(isBackendReady(COMMANDS.planRegenerate)).toBe(true);
+    expect(isBackendReady(COMMANDS.planApplyDifficulty)).toBe(true);
+    expect(isBackendReady(COMMANDS.planToggleItem)).toBe(true);
+    expect(isBackendReady(COMMANDS.analyticsQuery)).toBe(true);
+
     expect(isBackendReady("not_a_command")).toBe(false);
   });
 });

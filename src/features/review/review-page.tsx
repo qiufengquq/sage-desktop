@@ -128,7 +128,7 @@ export function ReviewPage() {
             reload();
           }}
           onHome={() => navigate("/")}
-          onAnalytics={() => navigate("/analytics")}
+          onAnalytics={() => navigate("/knowledge#analytics")}
         />
       </PageContainer>
     );

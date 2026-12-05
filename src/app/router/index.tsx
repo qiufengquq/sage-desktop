@@ -13,6 +13,11 @@ const DashboardPage = lazy(() =>
     default: module.DashboardPage,
   })),
 );
+const ChatPage = lazy(() =>
+  import("@/features/chat/chat-page").then((module) => ({
+    default: module.ChatPage,
+  })),
+);
 const AssessmentPage = lazy(() =>
   import("@/features/assessment/assessment-page").then((module) => ({
     default: module.AssessmentPage,
@@ -21,11 +26,6 @@ const AssessmentPage = lazy(() =>
 const PlannerPage = lazy(() =>
   import("@/features/planner/planner-page").then((module) => ({
     default: module.PlannerPage,
-  })),
-);
-const AnalyticsPage = lazy(() =>
-  import("@/features/analytics/analytics-page").then((module) => ({
-    default: module.AnalyticsPage,
   })),
 );
 const KnowledgePage = lazy(() =>
@@ -81,6 +81,14 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="/chat"
+            element={
+              <Page>
+                <ChatPage />
+              </Page>
+            }
+          />
+          <Route
             path="/assessment"
             element={
               <Page>
@@ -93,14 +101,6 @@ export function AppRoutes() {
             element={
               <Page>
                 <PlannerPage />
-              </Page>
-            }
-          />
-          <Route
-            path="/analytics"
-            element={
-              <Page>
-                <AnalyticsPage />
               </Page>
             }
           />

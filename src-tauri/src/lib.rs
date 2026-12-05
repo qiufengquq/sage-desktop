@@ -9,13 +9,23 @@ pub mod services;
 pub mod state;
 
 use ai::commands as ai_commands;
-use commands::{app, knowledge, learning, user};
+use commands::{app, knowledge, learning, speech, user};
 use state::AppState;
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // WebView2 默认会拦截 getUserMedia；语音输入需要麦克风权限。
+        // 仅放行麦克风，其余权限保持浏览器默认决策。
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Microphone => {
+                eprintln!("[speech] microphone permission -> allow");
+                PermissionResponse::Allow
+            }
+            _ => PermissionResponse::Default,
+        })
         .setup(|app| {
             // 数据库初始化放在 setup 里：失败就直接退出，避免半可用状态
             let state = AppState::init(app.handle())
@@ -56,6 +66,13 @@ pub fn run() {
             // 复习
             learning::review_queue,
             learning::review_submit,
+            // AI 练习草案（仅编排知识库已有条目）
+            learning::practice_draft,
+            // 语音输入：本地词库纠错 + 服务商语音转写 + Windows 离线识别
+            speech::speech_recognize,
+            speech::speech_transcribe,
+            speech::speech_local_status,
+            speech::speech_local_listen,
             // 知识库
             knowledge::knowledge_graph,
             knowledge::knowledge_list,
@@ -67,6 +84,7 @@ pub fn run() {
             ai_commands::ai_provider_upsert,
             ai_commands::ai_provider_delete,
             ai_commands::ai_provider_test,
+            ai_commands::ai_provider_models,
             ai_commands::ai_complete,
             ai_commands::ai_stream_start,
             ai_commands::ai_stream_cancel,

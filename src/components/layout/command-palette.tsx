@@ -3,9 +3,10 @@ import { useNavigate } from "react-router";
 import { Command, CornerDownLeft, Moon, Search, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/app/store/ui-store";
+import { useIsDesktop } from "@/hooks/use-media-query";
 import { modKeyLabel } from "@/hooks/use-hotkey";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { NAV_ITEMS } from "./nav-config";
+import { ALL_PAGES } from "./nav-config";
 
 interface CommandItem {
   id: string;
@@ -23,6 +24,8 @@ export function CommandPalette() {
   const setTheme = useUiStore((s) => s.setTheme);
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const setCollapsed = useUiStore((s) => s.setSidebarCollapsed);
+  const setMobileSidebarOpen = useUiStore((s) => s.setSidebarMobileOpen);
+  const isDesktop = useIsDesktop();
 
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -30,7 +33,7 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const items = useMemo<CommandItem[]>(() => {
-    const pages: CommandItem[] = NAV_ITEMS.map((item) => ({
+    const pages: CommandItem[] = ALL_PAGES.map((item) => ({
       id: `nav_${item.id}`,
       label: item.label,
       hint: item.description,
@@ -50,16 +53,28 @@ export function CommandPalette() {
       },
       {
         id: "action_sidebar",
-        label: collapsed ? "展开侧边导航" : "折叠侧边导航",
-        hint: "为主内容留出更大空间",
+        label: isDesktop
+          ? collapsed
+            ? "展开侧边导航"
+            : "折叠侧边导航"
+          : "打开导航菜单",
+        hint: isDesktop ? "为主内容留出更大空间" : "从左侧呼出导航抽屉",
         group: "操作",
         icon: Command,
-        run: () => setCollapsed(!collapsed),
+        run: () => (isDesktop ? setCollapsed(!collapsed) : setMobileSidebarOpen(true)),
       },
     ];
 
     return [...pages, ...actions];
-  }, [navigate, theme, setTheme, collapsed, setCollapsed]);
+  }, [
+    navigate,
+    theme,
+    setTheme,
+    collapsed,
+    setCollapsed,
+    isDesktop,
+    setMobileSidebarOpen,
+  ]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

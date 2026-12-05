@@ -67,6 +67,7 @@ ai-core-tauri = { path = "../crates/ai-core-tauri" }
 | `ai_provider_upsert` | `{ provider: AiProviderInput }` | `AiProviderView` | 已实现 |
 | `ai_provider_delete` | `{ providerId }` | `boolean` | 已实现 |
 | `ai_provider_test` | `{ providerId? }` | `AiProbeResult` | 已实现（用一次极小真实请求探测，不是上游专用 API） |
+| `ai_provider_models` | `{ providerId?, baseUrl?, protocol?, apiKey? }` | `string[]` | 已实现（`GET {baseUrl}/models`，密钥仅用于本次请求，不返回原始响应） |
 
 `AiProviderInput`：
 
@@ -176,6 +177,9 @@ ai-core-tauri = { path = "../crates/ai-core-tauri" }
 3. 客户端不暴露"打开本地文件/执行命令"的 AI 命令。
 4. 事件与错误信息均使用框架脱敏后的内容。
 5. 已知限制：未接入 Windows Credential Manager，密钥以文件形式存放（见 RELEASE_NOTES）。
+6. 联调用的真实密钥只放在本机：应用凭据文件 `app_data_dir/ai/provider-keys.json`，或在已被忽略的
+   `.env.local` 中；`.gitignore` 已屏蔽 `provider-keys.json`、`*.key`、`.env.*` 与本地日志，
+   任何密钥都不允许写进受版本控制的文件。
 
 ---
 
