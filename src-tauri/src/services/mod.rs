@@ -5,6 +5,7 @@ pub mod answer_service;
 pub mod assessment_service;
 pub mod dashboard_service;
 pub mod knowledge_service;
+pub mod local_data_service;
 pub mod plan_service;
 pub mod practice_service;
 pub mod review_service;

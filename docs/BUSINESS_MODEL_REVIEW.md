@@ -2,6 +2,8 @@
 
 > 审查方式：逐文件读取 `src/types`、`src/services`、`src/stores`、`src/lib`、`src/features`、`src-tauri/src`、`src-tauri/src/database/migrations/0001_init.sql`、`content_pack.json`、`Cargo.toml`、`tauri.conf.json`、`capabilities/default.json`、`package.json` 与既有 docs。
 > 本文只记录**事实与结论**，不修改任何业务代码、不建库、不迁移。
+> **状态说明**：本文是 2.1 阶段的历史审查快照。后续 2.3–2.6 已补齐复习闭环、
+> 计划持久化、首页/分析读模型，并修复了 N1、N7 等条目；当前行为以代码与测试为准。
 > 与既有 `docs/DATA_MODEL_REVIEW.md` 的关系：那份文档（阶段 A）确立缺陷编号 `D1–D14` 并驱动了迁移 `0001_init.sql`；本文是在迁移落地后的**复核**，沿用 `D*` 编号，新增问题使用 `N*` 编号。两文冲突时以本文为准。
 
 ---

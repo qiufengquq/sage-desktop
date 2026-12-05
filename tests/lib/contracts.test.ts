@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { COMMANDS, COMMAND_STATUS } from "@/services/api/contracts";
@@ -20,7 +21,7 @@ describe("命令能力声明", () => {
       .map(([name]) => name)
       .sort();
 
-    expect(planned).toEqual(["local_data_clear", "sync_trigger"].sort());
+    expect(planned).toEqual(["sync_trigger"]);
   });
 
   it("已接线的命令才走后端", () => {
@@ -44,5 +45,17 @@ describe("命令能力声明", () => {
     expect(isBackendReady(COMMANDS.analyticsQuery)).toBe(true);
 
     expect(isBackendReady("not_a_command")).toBe(false);
+  });
+
+  it("前端命令都已在 Rust 侧注册", () => {
+    const source = readFileSync(new URL("../../src-tauri/src/lib.rs", import.meta.url), "utf8");
+    const handler = source.slice(source.indexOf("generate_handler!["));
+    const registered = new Set(
+      [...handler.matchAll(/\b\w+::(\w+)\s*,/g)].map((match) => match[1]),
+    );
+
+    for (const name of Object.values(COMMANDS)) {
+      expect(registered.has(name), `Rust 未注册：${name}`).toBe(true);
+    }
   });
 });

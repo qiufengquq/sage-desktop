@@ -8,6 +8,15 @@ dist-ssr/
 *.local
 .build.log
 .dev.log
+.dev.err.log
+build-log.txt
+
+# 本地验收产物：脚本可保留，数据库与截图不入库
+.acceptance/*.db
+.acceptance/*.db-*
+.acceptance-101/*.db
+.acceptance-101/*.db-*
+.shots/
 
 # Rust / Tauri
 # workspace 根在仓库根，产物落在 ./target；src-tauri/target 为旧布局遗留，一并忽略。
@@ -15,6 +24,11 @@ dist-ssr/
 src-tauri/target/
 src-tauri/gen/schemas/
 **/*.rs.bk
+
+# 首次构建自动下载的二进制资产（scripts/fetch-assets.mjs）
+/build-tools/
+/src-tauri/resources/models/sense-voice/model.int8.onnx
+/src-tauri/resources/models/sense-voice/tokens.txt
 
 # 编辑器
 .vscode/*

@@ -201,6 +201,6 @@ export function submitAssessment(input: {
 
       return outcome;
     },
-    { args: input },
+    { args: input, invalidate: true },
   );
 }

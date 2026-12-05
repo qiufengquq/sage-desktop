@@ -115,15 +115,18 @@ services/api/transport.ts
 | `/chat` | AI 对话（一级导航；知识库内练习草案 + 对话） |
 | `/assessment` | Assessment |
 | `/planner` | AI Planner |
-| `/analytics` | Learning Analytics |
 | `/knowledge` | Knowledge Base（`?id=` 直接打开某条详情） |
 | `/training` | Training（`?kind=&track=&start=1` 直接开始训练） |
+| `/review` | Review（到期队列 + 四档自评） |
 | `/settings` | Settings |
 
 选择 Hash 路由的原因：Tauri 生产环境通过自定义协议加载页面，Hash 路由不依赖服务器
 回退规则，刷新/深链行为稳定。
 
-跨页联动全部通过 URL 参数完成，因此可以从任何地方（Dashboard 任务、AI 建议、数据页
+学习数据（7/14/30 天聚合、趋势、遗忘曲线、时间分布）作为 Dashboard 的分区渲染，
+不再单独占用 `/analytics` 路由。
+
+跨页联动全部通过 URL 参数完成，因此可以从任何地方（Dashboard 任务、AI 建议、数据分区
 复习队列）一键跳到对应训练或知识条目。
 
 ---
@@ -154,8 +157,9 @@ services/api/transport.ts
 
 ## 8. 性能
 
-- 生产构建体积目前约 535 KB（gzip 171 KB），全部页面同步加载。若后续页面继续增大，
-  按 `features/*` 做 `React.lazy` 分割即可，路由表是唯一改动点。
+- 路由级代码分割已落地：除首页外，每个页面通过 `React.lazy` 独立分包，
+  首屏不加载其余模块。当前主包约 470–535 KB（gzip 153–171 KB），主要来自 React、
+  路由与通用组件；后续可继续拆 vendor chunk。
 - 图表为纯 SVG，无第三方运行时；力导向布局只在进入知识库时计算一次（160 次迭代，
   约 36 个节点）。
 - 字体使用 `@fontsource-variable` 的 latin 子集，桌面端离线可用。
@@ -165,7 +169,7 @@ services/api/transport.ts
 ## 9. 与 Rust 的边界
 
 ```
-前端职责                          后端职责（第二阶段）
+前端职责                          后端职责（已落地）
 ──────────────────────────────    ─────────────────────────────
 渲染、交互、即时判分反馈           权威判分与掌握度写回
 乐观 UI、局部草稿状态              SQLite 持久化、事务、迁移
@@ -209,11 +213,10 @@ OutputEngine（ai-core）→ ProviderRuntime → Provider（HTTP）
 
 ---
 
-## 10. 第二阶段演进路径
+## 10. 第二阶段演进路径（当前状态）
 
-1. `src-tauri` 接入 SQLite（`sqlx` 或 `rusqlite`），把 `state.rs` 的 KV 换成真实仓储。
-2. 逐条实现 `commands/learning.rs` 中的占位命令，前端只需把 `.env` 改成
-   `VITE_SAGE_DATA_SOURCE=backend`。
-3. 用 Rust 复用 `src/lib/grading.ts` 的判分规则，保证两端结果一致（现有实现即对照标准）。
-4. 语音：`lib/speech.ts` 的 `speak/record` 换成 Rust 侧 TTS/ASR 命令。
-5. 同步：`sync_trigger` 落地为增量 diff + 冲突合并，前端 UI 已就绪。
+1. ✅ `src-tauri` 已接入 SQLite（`rusqlite`），`state.rs` 已是 `AppState { db, ai }`。
+2. ✅ `commands/` 下的业务命令已逐条实现；除 `sync_trigger` 外均为 `ready`。
+3. ✅ 判分已收归 Rust 服务端，`tests/parity.rs` 校验 TS / Rust 结果一致。
+4. ✅ 语音：录音在 Rust 侧用内置 sherpa-onnx 模型转写；示范朗读仍为浏览器 TTS。
+5. ⏳ 同步：`sync_trigger` 仍明确返回 `unavailable`，前端 UI 已就绪，等待增量同步实现。

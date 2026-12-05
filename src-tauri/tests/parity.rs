@@ -3,12 +3,14 @@
 //! 用例由 `scripts/gen-parity.mjs` 用 TS 实现（对照基准）生成，
 //! 这里逐条验证 Rust 实现。只要两侧行为分叉，本测试立即失败。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use chrono::DateTime;
-use sage_lib::algorithms::{grading, mastery, selection, srs, xp};
+use chrono::{DateTime, NaiveDate};
+use sage_lib::algorithms::{ability, grading, mastery, planner, selection, srs, stats, xp};
 use sage_lib::models::exercise::{Exercise, ExercisePrompt};
-use serde_json::{Map, Value as Json};
+use sage_lib::models::plan::PlanItemAction;
+use sage_lib::models::state::EntityState;
+use serde_json::{json, Map, Value as Json};
 
 const FIXTURE: &str = include_str!("../../tests/fixtures/parity/algorithms.json");
 
@@ -230,5 +232,270 @@ fn selection_matches_typescript() {
             .collect();
 
         assert_eq!(actual, expected, "selection[{index}] 取题顺序不一致");
+    }
+}
+
+fn entity_state(value: &Json) -> EntityState {
+    let mut state = EntityState::new(
+        value["entityId"].as_str().expect("entityId"),
+        value["kind"].as_str().expect("kind"),
+        value["updatedAt"].as_str().unwrap_or("2026-11-14T00:00:00.000Z"),
+    );
+    state.mastery = num(value, "mastery");
+    state.strength = num(value, "strength");
+    state.state = value["state"].as_str().unwrap_or("new").to_string();
+    state
+}
+
+#[test]
+fn ability_matches_typescript() {
+    let data = fixture();
+    let cases = data["ability"].as_array().expect("ability 数组");
+
+    for (index, case) in cases.iter().enumerate() {
+        let input = &case["input"];
+        let states: Vec<EntityState> = input["states"]
+            .as_array()
+            .map(|items| items.iter().map(entity_state).collect())
+            .unwrap_or_default();
+        let assessments: Vec<ability::AssessmentSummary> = input["assessments"]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| ability::AssessmentSummary {
+                        id: item["id"].as_str().expect("id").to_string(),
+                        module_id: item["moduleId"].as_str().expect("moduleId").to_string(),
+                        score: int(item, "score"),
+                        finished_at: item["finishedAt"].as_str().expect("finishedAt").to_string(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let kind_totals: Vec<(String, i64, i64)> = input["training"]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| {
+                        (
+                            item["kind"].as_str().expect("kind").to_string(),
+                            int(item, "correct"),
+                            int(item, "total"),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let profile = ability::build_ability_profile(ability::AbilityInput {
+            target_level: input["targetLevel"].as_str().expect("targetLevel"),
+            assessments: &assessments,
+            kind_totals: &kind_totals,
+            states: &states,
+            now_iso: input["now"].as_str().expect("now"),
+        });
+
+        assert_eq!(
+            serde_json::to_value(&profile).expect("serialize"),
+            case["expect"],
+            "ability[{index}] 能力画像不一致"
+        );
+    }
+}
+
+#[test]
+fn stats_matches_typescript() {
+    let data = fixture();
+    let cases = data["stats"].as_array().expect("stats 数组");
+
+    for (index, case) in cases.iter().enumerate() {
+        let attempts: Vec<stats::AttemptFact> = case["attempts"]
+            .as_array()
+            .expect("attempts")
+            .iter()
+            .map(|item| stats::AttemptFact {
+                started_at: item["startedAt"].as_str().expect("startedAt").to_string(),
+                finished_at: item["finishedAt"].as_str().expect("finishedAt").to_string(),
+                track: item["track"].as_str().expect("track").to_string(),
+                minutes: int(item, "minutes"),
+                items: int(item, "items"),
+                correct: int(item, "correct"),
+                xp: int(item, "xp"),
+            })
+            .collect();
+        let reviews: Vec<stats::ReviewFact> = case["reviews"]
+            .as_array()
+            .expect("reviews")
+            .iter()
+            .map(|item| stats::ReviewFact {
+                at: item["at"].as_str().expect("at").to_string(),
+                xp: int(item, "xp"),
+                entity_kind: item["entityKind"].as_str().unwrap_or("").to_string(),
+                rating: item["rating"].as_str().expect("rating").to_string(),
+            })
+            .collect();
+        let states: Vec<EntityState> = case["states"]
+            .as_array()
+            .expect("states")
+            .iter()
+            .map(entity_state)
+            .collect();
+        let events: Vec<stats::MasteryEventFact> = case["events"]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| stats::MasteryEventFact {
+                        kind: item["kind"].as_str().expect("kind").to_string(),
+                        before: num(item, "before"),
+                        after: num(item, "after"),
+                        at: item["at"].as_str().expect("at").to_string(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let today = NaiveDate::parse_from_str(case["today"].as_str().expect("today"), "%Y-%m-%d")
+            .expect("today 格式");
+        let days = int(case, "days");
+        let offset = int(case, "offsetMinutes") as i32;
+        let expect = &case["expect"];
+        let label = format!("stats[{index}]");
+
+        let daily = stats::build_daily_stats(&attempts, &reviews, days, today, offset);
+        assert_eq!(serde_json::to_value(&daily).expect("daily"), expect["daily"], "{label}.daily");
+        assert_eq!(
+            serde_json::to_value(stats::compute_streak(&daily)).expect("streak"),
+            expect["streak"],
+            "{label}.streak"
+        );
+        assert_eq!(
+            serde_json::to_value(stats::totals_of(&daily)).expect("totals"),
+            expect["totals"],
+            "{label}.totals"
+        );
+        assert_eq!(
+            serde_json::to_value(stats::weekly_from(&daily, today)).expect("weekly"),
+            expect["weekly"],
+            "{label}.weekly"
+        );
+        assert_eq!(
+            serde_json::to_value(stats::time_distribution(&attempts, &reviews, offset))
+                .expect("timeBuckets"),
+            expect["timeBuckets"],
+            "{label}.timeBuckets"
+        );
+        assert_eq!(
+            serde_json::to_value(stats::forgetting_curve(&states)).expect("curve"),
+            expect["forgettingCurve"],
+            "{label}.forgettingCurve"
+        );
+        assert_eq!(
+            serde_json::to_value(stats::mastery_breakdown(&states)).expect("breakdown"),
+            expect["masteryBreakdown"],
+            "{label}.masteryBreakdown"
+        );
+
+        for kind in ["vocabulary", "grammar", "speaking"] {
+            let trend = stats::mastery_trend(kind, &states, &attempts, &events, days, today, offset);
+            assert_eq!(
+                serde_json::to_value(&trend).expect("trend"),
+                expect["trends"][kind],
+                "{label}.trends.{kind}"
+            );
+        }
+    }
+}
+
+#[test]
+fn planner_matches_typescript() {
+    let data = fixture();
+    let cases = data["planner"].as_array().expect("planner 数组");
+
+    for (index, case) in cases.iter().enumerate() {
+        let input = &case["input"];
+        let ability: ability::AbilityProfile =
+            serde_json::from_value(input["ability"].clone()).expect("ability profile");
+        let previous_done: HashSet<String> = HashSet::new();
+
+        let core = planner::build_plan_core(&planner::PlannerInput {
+            level: input["level"].as_str().expect("level"),
+            daily_minutes: int(input, "dailyMinutes"),
+            weekly_days: int(input, "weeklyDays"),
+            ability: &ability,
+            due_count: int(input, "dueCount"),
+            recent_accuracy: input["recentAccuracy"].as_i64(),
+            weekly_minutes: int(input, "weeklyMinutes"),
+            weekly_active_days: int(input, "weeklyActiveDays"),
+            weekly_new_mastered: int(input, "weeklyNewMastered"),
+            weekly_grammar_correct: int(input, "weeklyGrammarCorrect"),
+            difficulty_override: input["difficultyOverride"].as_f64(),
+            previous_done: &previous_done,
+        });
+
+        let expect = &case["expect"];
+        let label = format!("planner[{index}]");
+
+        let items: Vec<Json> = core
+            .items
+            .iter()
+            .map(|item| {
+                let action = match &item.action {
+                    PlanItemAction::Review { .. } => json!({ "type": "review" }),
+                    PlanItemAction::Training { kind, track } => {
+                        json!({ "type": "training", "kind": kind, "track": track })
+                    }
+                    PlanItemAction::Knowledge { entity_id } => {
+                        json!({ "type": "knowledge", "entityId": entity_id })
+                    }
+                };
+                json!({
+                    "title": item.title,
+                    "activity": item.activity,
+                    "minutes": item.minutes,
+                    "xp": item.xp,
+                    "reason": item.reason,
+                    "action": action,
+                })
+            })
+            .collect();
+
+        assert_eq!(Json::Array(items), expect["items"], "{label}.items");
+        assert_eq!(core.focus, expect["focus"].as_str().expect("focus"), "{label}.focus");
+        assert_eq!(core.minutes, int(expect, "todayMinutes"), "{label}.todayMinutes");
+
+        let difficulty = &expect["difficulty"];
+        approx(core.difficulty.current, num(difficulty, "current"), &format!("{label}.difficulty.current"));
+        approx(
+            core.difficulty.suggested,
+            num(difficulty, "suggested"),
+            &format!("{label}.difficulty.suggested"),
+        );
+        assert_eq!(
+            core.difficulty.reason,
+            difficulty["reason"].as_str().expect("reason"),
+            "{label}.difficulty.reason"
+        );
+        assert_eq!(
+            core.difficulty.requires_confirmation,
+            difficulty["requiresConfirmation"].as_bool().expect("requiresConfirmation"),
+            "{label}.difficulty.requiresConfirmation"
+        );
+
+        let expected_goals = expect["weeklyGoals"].as_array().expect("weeklyGoals");
+        assert_eq!(core.weekly_goals.len(), expected_goals.len(), "{label}.weeklyGoals 长度");
+        for (goal, expected) in core.weekly_goals.iter().zip(expected_goals) {
+            assert_eq!(goal.label, expected["label"].as_str().expect("label"), "{label}.goal.label");
+            assert_eq!(goal.unit, expected["unit"].as_str().expect("unit"), "{label}.goal.unit");
+            approx(goal.target, num(expected, "target"), &format!("{label}.goal.target"));
+            approx(goal.current, num(expected, "current"), &format!("{label}.goal.current"));
+        }
+
+        assert_eq!(
+            json!({ "done": core.done, "total": core.total, "rate": core.rate }),
+            expect["completion"],
+            "{label}.completion"
+        );
     }
 }

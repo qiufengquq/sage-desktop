@@ -68,9 +68,8 @@ pub fn run() {
             learning::review_submit,
             // AI 练习草案（仅编排知识库已有条目）
             learning::practice_draft,
-            // 语音输入：本地词库纠错 + 服务商语音转写 + Windows 离线识别
+            // 语音输入：本地词库纠错 + 内置离线识别
             speech::speech_recognize,
-            speech::speech_transcribe,
             speech::speech_local_status,
             speech::speech_local_listen,
             // 知识库

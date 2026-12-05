@@ -816,13 +816,14 @@ study_plans ─1:N─ plan_days ─1:N─ plan_items
 
 ## 10. 落地核对（2026-11-14）
 
-本节记录"设计 vs 实际"的差异。实际 DDL 见 `src-tauri/src/database/migrations/0001_init.sql`（`version = 1`，`SCHEMA_VERSION = 1`）。
+本节记录"设计 vs 实际"的差异。下表是 `0001_init.sql`（`version = 1`）落地时的核对；
+当前已推进到 `0004_speech.sql`（`SCHEMA_VERSION = 4`，38 张业务表 + `schema_migrations`）。
 
 ### 10.1 已落地
 
 | 设计项 | 实际实现 | 状态 |
 |---|---|---|
-| 35 张业务表 + `schema_migrations` + 1 视图 | `0001_init.sql` 全部建齐；`database/mod.rs:187-201` 有表数量硬断言 | ✔ 一致 |
+| 0001 的 35 张业务表 + `schema_migrations` + 1 视图 | `0001_init.sql` 全部建齐；后续 0002–0004 增至 38 张业务表，`database/mod.rs` 有表数量硬断言 | ✔ 一致 |
 | WAL / `synchronous=NORMAL` / `foreign_keys=ON` / `busy_timeout=5s` / `cache_size` / `wal_autocheckpoint` | `database/pragmas.rs:19-33` | ✔ 一致 |
 | 迁移版本表 + 校验和 + 逐迁移独立事务 | `schema_migrations(version,name,checksum,applied_at)`，SHA-256 比对，`TransactionBehavior::Immediate`（`migrate.rs:29-33,102-117`） | ✔ 一致 |
 | 迁移前备份 | `backup::snapshot(..., "pre-migrate")`，仅在有数据时执行（`migrate.rs:90-93`） | ✔ 一致 |

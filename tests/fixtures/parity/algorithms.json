@@ -1152,5 +1152,1368 @@
         "ex_1"
       ]
     }
+  ],
+  "ability": [
+    {
+      "input": {
+        "targetLevel": "B2",
+        "assessments": [],
+        "training": [],
+        "states": [],
+        "now": "2026-11-14T08:00:00.000Z"
+      },
+      "expect": {
+        "level": "A2",
+        "targetLevel": "B2",
+        "overall": 56,
+        "axes": [
+          {
+            "key": "vocabulary",
+            "label": "词汇量",
+            "score": 62,
+            "benchmark": 60,
+            "level": "B1",
+            "confidence": "estimated",
+            "source": "基线估值，等待首次测评"
+          },
+          {
+            "key": "grammar",
+            "label": "语法准确度",
+            "score": 54,
+            "benchmark": 58,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值，等待首次测评"
+          },
+          {
+            "key": "speaking",
+            "label": "口语表达",
+            "score": 47,
+            "benchmark": 55,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值，等待首次测评"
+          },
+          {
+            "key": "listening",
+            "label": "听力理解",
+            "score": 58,
+            "benchmark": 62,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值（听写 / 跟读题正确率样本不足）"
+          },
+          {
+            "key": "reading",
+            "label": "阅读理解",
+            "score": 66,
+            "benchmark": 64,
+            "level": "B1",
+            "confidence": "estimated",
+            "source": "基线估值（完形 / 翻译题正确率样本不足）"
+          },
+          {
+            "key": "writing",
+            "label": "写作",
+            "score": 52,
+            "benchmark": 56,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值（改写 / 翻译题正确率样本不足）"
+          }
+        ],
+        "strengths": [
+          "词汇量 62 分，高于参考均值 2 分",
+          "阅读理解 66 分，高于参考均值 2 分"
+        ],
+        "weaknesses": [
+          "口语表达 47 分，低于参考均值 8 分（由训练表现估算）",
+          "写作 52 分，低于参考均值 4 分（由训练表现估算）"
+        ],
+        "updatedAt": "2026-11-14T08:00:00.000Z",
+        "sourceAssessmentId": null
+      }
+    },
+    {
+      "input": {
+        "targetLevel": "B2",
+        "assessments": [
+          {
+            "id": "aa_vocab",
+            "moduleId": "vocabulary",
+            "score": 80,
+            "finishedAt": "2026-11-10T08:00:00.000Z"
+          },
+          {
+            "id": "aa_vocab_old",
+            "moduleId": "vocabulary",
+            "score": 60,
+            "finishedAt": "2026-11-01T08:00:00.000Z"
+          },
+          {
+            "id": "aa_grammar",
+            "moduleId": "grammar",
+            "score": 74,
+            "finishedAt": "2026-11-12T08:00:00.000Z"
+          },
+          {
+            "id": "aa_speaking",
+            "moduleId": "speaking",
+            "score": 68,
+            "finishedAt": "2026-11-13T08:00:00.000Z"
+          }
+        ],
+        "training": [
+          {
+            "kind": "dictation",
+            "correct": 12,
+            "total": 14
+          },
+          {
+            "kind": "shadowing",
+            "correct": 8,
+            "total": 10
+          },
+          {
+            "kind": "cloze",
+            "correct": 9,
+            "total": 12
+          },
+          {
+            "kind": "translate",
+            "correct": 6,
+            "total": 8
+          },
+          {
+            "kind": "rewrite",
+            "correct": 7,
+            "total": 10
+          },
+          {
+            "kind": "roleplay",
+            "correct": 5,
+            "total": 6
+          }
+        ],
+        "states": [
+          {
+            "entityId": "w_1",
+            "kind": "word",
+            "mastery": 60,
+            "strength": 0.6,
+            "state": "reviewing",
+            "reviewCount": 2,
+            "lapseCount": 0,
+            "ease": 2.5,
+            "repetition": 1,
+            "intervalDays": 1,
+            "dueAt": null,
+            "lastReviewedAt": null,
+            "updatedAt": "2026-11-14T00:00:00.000Z"
+          },
+          {
+            "entityId": "p_1",
+            "kind": "phrase",
+            "mastery": 80,
+            "strength": 0.6,
+            "state": "reviewing",
+            "reviewCount": 2,
+            "lapseCount": 0,
+            "ease": 2.5,
+            "repetition": 1,
+            "intervalDays": 1,
+            "dueAt": null,
+            "lastReviewedAt": null,
+            "updatedAt": "2026-11-14T00:00:00.000Z"
+          },
+          {
+            "entityId": "g_1",
+            "kind": "grammar",
+            "mastery": 55,
+            "strength": 0.4,
+            "state": "lapsed",
+            "reviewCount": 2,
+            "lapseCount": 0,
+            "ease": 2.5,
+            "repetition": 1,
+            "intervalDays": 1,
+            "dueAt": null,
+            "lastReviewedAt": null,
+            "updatedAt": "2026-11-14T00:00:00.000Z"
+          }
+        ],
+        "now": "2026-11-14T08:00:00.000Z"
+      },
+      "expect": {
+        "level": "B1",
+        "targetLevel": "B2",
+        "overall": 74,
+        "axes": [
+          {
+            "key": "vocabulary",
+            "label": "词汇量",
+            "score": 76,
+            "benchmark": 60,
+            "level": "B2",
+            "confidence": "measured",
+            "source": "词汇测评 80 分 × 60% + 词条平均掌握度 70 × 40%"
+          },
+          {
+            "key": "grammar",
+            "label": "语法准确度",
+            "score": 66,
+            "benchmark": 58,
+            "level": "B1",
+            "confidence": "measured",
+            "source": "语法测评 74 分 × 60% + 语法点平均掌握度 55 × 40%"
+          },
+          {
+            "key": "speaking",
+            "label": "口语表达",
+            "score": 73,
+            "benchmark": 55,
+            "level": "B1",
+            "confidence": "measured",
+            "source": "口语测评 68 分 × 60% + 口语训练正确率 81 × 40%"
+          },
+          {
+            "key": "listening",
+            "label": "听力理解",
+            "score": 83,
+            "benchmark": 62,
+            "level": "B2",
+            "confidence": "estimated",
+            "source": "听写 / 跟读题正确率 83%（24 题）"
+          },
+          {
+            "key": "reading",
+            "label": "阅读理解",
+            "score": 75,
+            "benchmark": 64,
+            "level": "B2",
+            "confidence": "estimated",
+            "source": "完形 / 翻译题正确率 75%（20 题）"
+          },
+          {
+            "key": "writing",
+            "label": "写作",
+            "score": 72,
+            "benchmark": 56,
+            "level": "B1",
+            "confidence": "estimated",
+            "source": "改写 / 翻译题正确率 72%（18 题）"
+          }
+        ],
+        "strengths": [
+          "听力理解 83 分，高于参考均值 21 分",
+          "口语表达 73 分，高于参考均值 18 分"
+        ],
+        "weaknesses": [
+          "各维度接近参考均值，可以开始提高难度",
+          "各维度接近参考均值，可以开始提高难度"
+        ],
+        "updatedAt": "2026-11-14T08:00:00.000Z",
+        "sourceAssessmentId": "aa_vocab"
+      }
+    },
+    {
+      "input": {
+        "targetLevel": "C1",
+        "assessments": [],
+        "training": [
+          {
+            "kind": "dictation",
+            "correct": 2,
+            "total": 2
+          }
+        ],
+        "states": [
+          {
+            "entityId": "w_2",
+            "kind": "word",
+            "mastery": 30,
+            "strength": 0.4,
+            "state": "reviewing",
+            "reviewCount": 2,
+            "lapseCount": 0,
+            "ease": 2.5,
+            "repetition": 1,
+            "intervalDays": 1,
+            "dueAt": null,
+            "lastReviewedAt": null,
+            "updatedAt": "2026-11-14T00:00:00.000Z"
+          }
+        ],
+        "now": "2026-11-14T08:00:00.000Z"
+      },
+      "expect": {
+        "level": "A2",
+        "targetLevel": "C1",
+        "overall": 50,
+        "axes": [
+          {
+            "key": "vocabulary",
+            "label": "词汇量",
+            "score": 30,
+            "benchmark": 60,
+            "level": "A1",
+            "confidence": "estimated",
+            "source": "词条平均掌握度 30（尚无测评）"
+          },
+          {
+            "key": "grammar",
+            "label": "语法准确度",
+            "score": 54,
+            "benchmark": 58,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值，等待首次测评"
+          },
+          {
+            "key": "speaking",
+            "label": "口语表达",
+            "score": 47,
+            "benchmark": 55,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值，等待首次测评"
+          },
+          {
+            "key": "listening",
+            "label": "听力理解",
+            "score": 58,
+            "benchmark": 62,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值（听写 / 跟读题正确率样本不足）"
+          },
+          {
+            "key": "reading",
+            "label": "阅读理解",
+            "score": 66,
+            "benchmark": 64,
+            "level": "B1",
+            "confidence": "estimated",
+            "source": "基线估值（完形 / 翻译题正确率样本不足）"
+          },
+          {
+            "key": "writing",
+            "label": "写作",
+            "score": 52,
+            "benchmark": 56,
+            "level": "A2",
+            "confidence": "estimated",
+            "source": "基线估值（改写 / 翻译题正确率样本不足）"
+          }
+        ],
+        "strengths": [
+          "阅读理解 66 分，高于参考均值 2 分",
+          "暂无高于参考均值的维度，先完成一次测评"
+        ],
+        "weaknesses": [
+          "词汇量 30 分，低于参考均值 30 分（由训练表现估算）",
+          "口语表达 47 分，低于参考均值 8 分（由训练表现估算）"
+        ],
+        "updatedAt": "2026-11-14T08:00:00.000Z",
+        "sourceAssessmentId": null
+      }
+    }
+  ],
+  "stats": [
+    {
+      "today": "2026-11-14",
+      "offsetMinutes": 0,
+      "days": 7,
+      "attempts": [
+        {
+          "startedAt": "2026-11-10T08:10:00.000Z",
+          "finishedAt": "2026-11-10T08:30:00.000Z",
+          "track": "vocabulary",
+          "minutes": 12,
+          "xp": 30,
+          "correct": 6,
+          "items": 7
+        },
+        {
+          "startedAt": "2026-11-12T19:40:00.000Z",
+          "finishedAt": "2026-11-12T20:00:00.000Z",
+          "track": "grammar",
+          "minutes": 20,
+          "xp": 45,
+          "correct": 8,
+          "items": 10
+        },
+        {
+          "startedAt": "2026-11-13T22:05:00.000Z",
+          "finishedAt": "2026-11-13T22:13:00.000Z",
+          "track": "speaking",
+          "minutes": 8,
+          "xp": 20,
+          "correct": 3,
+          "items": 4
+        },
+        {
+          "startedAt": "2026-11-14T07:15:00.000Z",
+          "finishedAt": "2026-11-14T07:21:00.000Z",
+          "track": "speaking",
+          "minutes": 6,
+          "xp": 15,
+          "correct": 5,
+          "items": 5
+        }
+      ],
+      "reviews": [
+        {
+          "at": "2026-11-11T09:05:00.000Z",
+          "xp": 8,
+          "entityId": "w_1",
+          "rating": "good",
+          "entityKind": "word"
+        },
+        {
+          "at": "2026-11-12T10:00:00.000Z",
+          "xp": 2,
+          "entityId": "g_1",
+          "rating": "again",
+          "entityKind": "grammar"
+        },
+        {
+          "at": "2026-11-14T21:30:00.000Z",
+          "xp": 10,
+          "entityId": "w_2",
+          "rating": "easy",
+          "entityKind": "word"
+        }
+      ],
+      "states": [
+        {
+          "entityId": "w_1",
+          "kind": "word",
+          "mastery": 70,
+          "strength": 0.6,
+          "state": "reviewing",
+          "reviewCount": 2,
+          "lapseCount": 0,
+          "ease": 2.5,
+          "repetition": 1,
+          "intervalDays": 1,
+          "dueAt": null,
+          "lastReviewedAt": null,
+          "updatedAt": "2026-11-14T00:00:00.000Z"
+        },
+        {
+          "entityId": "p_1",
+          "kind": "phrase",
+          "mastery": 40,
+          "strength": 0.2,
+          "state": "learning",
+          "reviewCount": 2,
+          "lapseCount": 0,
+          "ease": 2.5,
+          "repetition": 1,
+          "intervalDays": 1,
+          "dueAt": null,
+          "lastReviewedAt": null,
+          "updatedAt": "2026-11-14T00:00:00.000Z"
+        },
+        {
+          "entityId": "g_1",
+          "kind": "grammar",
+          "mastery": 55,
+          "strength": 0.4,
+          "state": "lapsed",
+          "reviewCount": 2,
+          "lapseCount": 0,
+          "ease": 2.5,
+          "repetition": 1,
+          "intervalDays": 1,
+          "dueAt": null,
+          "lastReviewedAt": null,
+          "updatedAt": "2026-11-14T00:00:00.000Z"
+        },
+        {
+          "entityId": "g_2",
+          "kind": "grammar",
+          "mastery": 80,
+          "strength": 0.7,
+          "state": "mastered",
+          "reviewCount": 2,
+          "lapseCount": 0,
+          "ease": 2.5,
+          "repetition": 1,
+          "intervalDays": 1,
+          "dueAt": null,
+          "lastReviewedAt": null,
+          "updatedAt": "2026-11-14T00:00:00.000Z"
+        }
+      ],
+      "events": [
+        {
+          "id": "e_1",
+          "entityId": "p_1",
+          "kind": "phrase",
+          "before": 40,
+          "after": 38,
+          "source": "training",
+          "refId": "s_1",
+          "at": "2026-11-12T12:00:00.000Z"
+        },
+        {
+          "id": "e_2",
+          "entityId": "w_1",
+          "kind": "word",
+          "before": 60,
+          "after": 66,
+          "source": "training",
+          "refId": "s_2",
+          "at": "2026-11-13T12:00:00.000Z"
+        },
+        {
+          "id": "e_3",
+          "entityId": "g_1",
+          "kind": "grammar",
+          "before": 55,
+          "after": 60,
+          "source": "review",
+          "refId": "r_2",
+          "at": "2026-11-14T12:00:00.000Z"
+        },
+        {
+          "id": "e_4",
+          "entityId": "w_1",
+          "kind": "word",
+          "before": 66,
+          "after": 70,
+          "source": "review",
+          "refId": "r_3",
+          "at": "2026-11-14T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "daily": [
+          {
+            "date": "2026-11-08",
+            "minutes": 0,
+            "items": 0,
+            "correct": 0,
+            "xp": 0,
+            "vocabularyReviewed": 0,
+            "grammarReviewed": 0
+          },
+          {
+            "date": "2026-11-09",
+            "minutes": 0,
+            "items": 0,
+            "correct": 0,
+            "xp": 0,
+            "vocabularyReviewed": 0,
+            "grammarReviewed": 0
+          },
+          {
+            "date": "2026-11-10",
+            "minutes": 12,
+            "items": 7,
+            "correct": 6,
+            "xp": 30,
+            "vocabularyReviewed": 7,
+            "grammarReviewed": 0
+          },
+          {
+            "date": "2026-11-11",
+            "minutes": 1,
+            "items": 0,
+            "correct": 0,
+            "xp": 8,
+            "vocabularyReviewed": 1,
+            "grammarReviewed": 0
+          },
+          {
+            "date": "2026-11-12",
+            "minutes": 21,
+            "items": 10,
+            "correct": 8,
+            "xp": 47,
+            "vocabularyReviewed": 0,
+            "grammarReviewed": 11
+          },
+          {
+            "date": "2026-11-13",
+            "minutes": 8,
+            "items": 4,
+            "correct": 3,
+            "xp": 20,
+            "vocabularyReviewed": 0,
+            "grammarReviewed": 0
+          },
+          {
+            "date": "2026-11-14",
+            "minutes": 7,
+            "items": 5,
+            "correct": 5,
+            "xp": 25,
+            "vocabularyReviewed": 1,
+            "grammarReviewed": 0
+          }
+        ],
+        "streak": {
+          "current": 5,
+          "longest": 5,
+          "recent": [
+            {
+              "date": "2026-11-08",
+              "active": false,
+              "minutes": 0
+            },
+            {
+              "date": "2026-11-09",
+              "active": false,
+              "minutes": 0
+            },
+            {
+              "date": "2026-11-10",
+              "active": true,
+              "minutes": 12
+            },
+            {
+              "date": "2026-11-11",
+              "active": true,
+              "minutes": 1
+            },
+            {
+              "date": "2026-11-12",
+              "active": true,
+              "minutes": 21
+            },
+            {
+              "date": "2026-11-13",
+              "active": true,
+              "minutes": 8
+            },
+            {
+              "date": "2026-11-14",
+              "active": true,
+              "minutes": 7
+            }
+          ]
+        },
+        "totals": {
+          "minutes": 49,
+          "items": 26,
+          "accuracy": 85,
+          "activeDays": 5,
+          "avgMinutes": 10,
+          "bestDay": {
+            "date": "2026-11-12",
+            "minutes": 21
+          }
+        },
+        "weekly": [
+          {
+            "label": "第 41 周",
+            "weekStart": "2026-10-11",
+            "minutes": 0,
+            "items": 0,
+            "accuracy": 0,
+            "activeDays": 0
+          },
+          {
+            "label": "第 42 周",
+            "weekStart": "2026-10-18",
+            "minutes": 0,
+            "items": 0,
+            "accuracy": 0,
+            "activeDays": 0
+          },
+          {
+            "label": "第 43 周",
+            "weekStart": "2026-10-25",
+            "minutes": 0,
+            "items": 0,
+            "accuracy": 0,
+            "activeDays": 0
+          },
+          {
+            "label": "第 44 周",
+            "weekStart": "2026-11-01",
+            "minutes": 0,
+            "items": 0,
+            "accuracy": 0,
+            "activeDays": 0
+          },
+          {
+            "label": "第 45 周",
+            "weekStart": "2026-11-08",
+            "minutes": 49,
+            "items": 26,
+            "accuracy": 85,
+            "activeDays": 5
+          }
+        ],
+        "timeBuckets": [
+          {
+            "label": "06–09",
+            "minutes": 18,
+            "accuracy": 92
+          },
+          {
+            "label": "09–12",
+            "minutes": 1,
+            "accuracy": 50
+          },
+          {
+            "label": "12–15",
+            "minutes": 0,
+            "accuracy": 0
+          },
+          {
+            "label": "15–18",
+            "minutes": 0,
+            "accuracy": 0
+          },
+          {
+            "label": "18–21",
+            "minutes": 20,
+            "accuracy": 80
+          },
+          {
+            "label": "21–24",
+            "minutes": 9,
+            "accuracy": 80
+          }
+        ],
+        "trends": {
+          "vocabulary": {
+            "kind": "vocabulary",
+            "label": "词汇",
+            "current": 55,
+            "delta": 8,
+            "series": [
+              {
+                "date": "2026-11-08",
+                "value": 47
+              },
+              {
+                "date": "2026-11-09",
+                "value": 47
+              },
+              {
+                "date": "2026-11-10",
+                "value": 47
+              },
+              {
+                "date": "2026-11-11",
+                "value": 47
+              },
+              {
+                "date": "2026-11-12",
+                "value": 45
+              },
+              {
+                "date": "2026-11-13",
+                "value": 51
+              },
+              {
+                "date": "2026-11-14",
+                "value": 55
+              }
+            ]
+          },
+          "grammar": {
+            "kind": "grammar",
+            "label": "语法",
+            "current": 68,
+            "delta": 5,
+            "series": [
+              {
+                "date": "2026-11-08",
+                "value": 63
+              },
+              {
+                "date": "2026-11-09",
+                "value": 63
+              },
+              {
+                "date": "2026-11-10",
+                "value": 63
+              },
+              {
+                "date": "2026-11-11",
+                "value": 63
+              },
+              {
+                "date": "2026-11-12",
+                "value": 63
+              },
+              {
+                "date": "2026-11-13",
+                "value": 63
+              },
+              {
+                "date": "2026-11-14",
+                "value": 68
+              }
+            ]
+          },
+          "speaking": {
+            "kind": "speaking",
+            "label": "口语",
+            "current": 100,
+            "delta": 100,
+            "series": [
+              {
+                "date": "2026-11-08",
+                "value": 0
+              },
+              {
+                "date": "2026-11-09",
+                "value": 0
+              },
+              {
+                "date": "2026-11-10",
+                "value": 0
+              },
+              {
+                "date": "2026-11-11",
+                "value": 0
+              },
+              {
+                "date": "2026-11-12",
+                "value": 0
+              },
+              {
+                "date": "2026-11-13",
+                "value": 75
+              },
+              {
+                "date": "2026-11-14",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "forgettingCurve": [
+          {
+            "hours": 1,
+            "expected": 99,
+            "actual": 99
+          },
+          {
+            "hours": 6,
+            "expected": 92,
+            "actual": 97
+          },
+          {
+            "hours": 24,
+            "expected": 72,
+            "actual": 87
+          },
+          {
+            "hours": 72,
+            "expected": 37,
+            "actual": 66
+          },
+          {
+            "hours": 168,
+            "expected": 10,
+            "actual": 38
+          },
+          {
+            "hours": 336,
+            "expected": 1,
+            "actual": 14
+          },
+          {
+            "hours": 720,
+            "expected": 0,
+            "actual": 2
+          }
+        ],
+        "masteryBreakdown": {
+          "mastered": 1,
+          "reviewing": 1,
+          "learning": 1,
+          "new": 0,
+          "lapsed": 1
+        }
+      }
+    }
+  ],
+  "planner": [
+    {
+      "input": {
+        "level": "B1",
+        "dailyMinutes": 40,
+        "weeklyDays": 6,
+        "ability": {
+          "level": "B1",
+          "targetLevel": "B2",
+          "overall": 74,
+          "axes": [
+            {
+              "key": "vocabulary",
+              "label": "词汇量",
+              "score": 76,
+              "benchmark": 60,
+              "level": "B2",
+              "confidence": "measured",
+              "source": "词汇测评 80 分 × 60% + 词条平均掌握度 70 × 40%"
+            },
+            {
+              "key": "grammar",
+              "label": "语法准确度",
+              "score": 66,
+              "benchmark": 58,
+              "level": "B1",
+              "confidence": "measured",
+              "source": "语法测评 74 分 × 60% + 语法点平均掌握度 55 × 40%"
+            },
+            {
+              "key": "speaking",
+              "label": "口语表达",
+              "score": 73,
+              "benchmark": 55,
+              "level": "B1",
+              "confidence": "measured",
+              "source": "口语测评 68 分 × 60% + 口语训练正确率 81 × 40%"
+            },
+            {
+              "key": "listening",
+              "label": "听力理解",
+              "score": 83,
+              "benchmark": 62,
+              "level": "B2",
+              "confidence": "estimated",
+              "source": "听写 / 跟读题正确率 83%（24 题）"
+            },
+            {
+              "key": "reading",
+              "label": "阅读理解",
+              "score": 75,
+              "benchmark": 64,
+              "level": "B2",
+              "confidence": "estimated",
+              "source": "完形 / 翻译题正确率 75%（20 题）"
+            },
+            {
+              "key": "writing",
+              "label": "写作",
+              "score": 72,
+              "benchmark": 56,
+              "level": "B1",
+              "confidence": "estimated",
+              "source": "改写 / 翻译题正确率 72%（18 题）"
+            }
+          ],
+          "strengths": [
+            "听力理解 83 分，高于参考均值 21 分",
+            "口语表达 73 分，高于参考均值 18 分"
+          ],
+          "weaknesses": [
+            "各维度接近参考均值，可以开始提高难度",
+            "各维度接近参考均值，可以开始提高难度"
+          ],
+          "updatedAt": "2026-11-14T08:00:00.000Z",
+          "sourceAssessmentId": "aa_vocab"
+        },
+        "dueCount": 3,
+        "recentAccuracy": 78,
+        "weeklyMinutes": 120,
+        "weeklyActiveDays": 4,
+        "weeklyNewMastered": 6,
+        "weeklyGrammarCorrect": 22,
+        "difficultyOverride": null
+      },
+      "expect": {
+        "items": [
+          {
+            "title": "复习到期知识 3 项",
+            "activity": "review",
+            "minutes": 5,
+            "xp": 16,
+            "reason": "复习队列里有 3 项已到复习时间，逾期越久重学成本越高。",
+            "action": {
+              "type": "review"
+            }
+          },
+          {
+            "title": "弱点专项 · 语法准确度",
+            "activity": "grammar",
+            "minutes": 14,
+            "xp": 42,
+            "reason": "语法准确度当前 66 分，是六项能力中最低的一项（测评结果）。",
+            "action": {
+              "type": "training",
+              "kind": "error-correction",
+              "track": "grammar"
+            }
+          },
+          {
+            "title": "新素材 · 拼写与听写",
+            "activity": "vocabulary",
+            "minutes": 20,
+            "xp": 60,
+            "reason": "按每日 40 分钟的目标，剩余 20 分钟用于巩固新词。",
+            "action": {
+              "type": "training",
+              "kind": "spelling",
+              "track": "vocabulary"
+            }
+          }
+        ],
+        "weeklyGoals": [
+          {
+            "label": "本周学习时长",
+            "target": 240,
+            "current": 120,
+            "unit": "分钟"
+          },
+          {
+            "label": "本周学习天数",
+            "target": 6,
+            "current": 4,
+            "unit": "天"
+          },
+          {
+            "label": "新掌握词汇",
+            "target": 8,
+            "current": 6,
+            "unit": "词"
+          },
+          {
+            "label": "语法题正确数",
+            "target": 40,
+            "current": 22,
+            "unit": "题"
+          }
+        ],
+        "difficulty": {
+          "current": 4,
+          "suggested": 4,
+          "reason": "最近训练正确率 78%，处于目标区间 75–82%，保持当前难度。",
+          "requiresConfirmation": true
+        },
+        "focus": "语法准确度 + 到期复习 3 项",
+        "todayMinutes": 39,
+        "completion": {
+          "done": 0,
+          "total": 3,
+          "rate": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "level": "B2",
+        "dailyMinutes": 90,
+        "weeklyDays": 5,
+        "ability": {
+          "level": "B1",
+          "targetLevel": "B2",
+          "overall": 74,
+          "axes": [
+            {
+              "key": "vocabulary",
+              "label": "词汇量",
+              "score": 76,
+              "benchmark": 60,
+              "level": "B2",
+              "confidence": "measured",
+              "source": "词汇测评 80 分 × 60% + 词条平均掌握度 70 × 40%"
+            },
+            {
+              "key": "grammar",
+              "label": "语法准确度",
+              "score": 66,
+              "benchmark": 58,
+              "level": "B1",
+              "confidence": "measured",
+              "source": "语法测评 74 分 × 60% + 语法点平均掌握度 55 × 40%"
+            },
+            {
+              "key": "speaking",
+              "label": "口语表达",
+              "score": 73,
+              "benchmark": 55,
+              "level": "B1",
+              "confidence": "measured",
+              "source": "口语测评 68 分 × 60% + 口语训练正确率 81 × 40%"
+            },
+            {
+              "key": "listening",
+              "label": "听力理解",
+              "score": 83,
+              "benchmark": 62,
+              "level": "B2",
+              "confidence": "estimated",
+              "source": "听写 / 跟读题正确率 83%（24 题）"
+            },
+            {
+              "key": "reading",
+              "label": "阅读理解",
+              "score": 75,
+              "benchmark": 64,
+              "level": "B2",
+              "confidence": "estimated",
+              "source": "完形 / 翻译题正确率 75%（20 题）"
+            },
+            {
+              "key": "writing",
+              "label": "写作",
+              "score": 72,
+              "benchmark": 56,
+              "level": "B1",
+              "confidence": "estimated",
+              "source": "改写 / 翻译题正确率 72%（18 题）"
+            }
+          ],
+          "strengths": [
+            "听力理解 83 分，高于参考均值 21 分",
+            "口语表达 73 分，高于参考均值 18 分"
+          ],
+          "weaknesses": [
+            "各维度接近参考均值，可以开始提高难度",
+            "各维度接近参考均值，可以开始提高难度"
+          ],
+          "updatedAt": "2026-11-14T08:00:00.000Z",
+          "sourceAssessmentId": "aa_vocab"
+        },
+        "dueCount": 0,
+        "recentAccuracy": 90,
+        "weeklyMinutes": 120,
+        "weeklyActiveDays": 4,
+        "weeklyNewMastered": 6,
+        "weeklyGrammarCorrect": 22,
+        "difficultyOverride": null
+      },
+      "expect": {
+        "items": [
+          {
+            "title": "弱点专项 · 语法准确度",
+            "activity": "grammar",
+            "minutes": 20,
+            "xp": 60,
+            "reason": "语法准确度当前 66 分，是六项能力中最低的一项（测评结果）。",
+            "action": {
+              "type": "training",
+              "kind": "error-correction",
+              "track": "grammar"
+            }
+          },
+          {
+            "title": "新素材 · 拼写与听写",
+            "activity": "vocabulary",
+            "minutes": 20,
+            "xp": 60,
+            "reason": "按每日 90 分钟的目标，剩余 20 分钟用于巩固新词。",
+            "action": {
+              "type": "training",
+              "kind": "dictation",
+              "track": "vocabulary"
+            }
+          }
+        ],
+        "weeklyGoals": [
+          {
+            "label": "本周学习时长",
+            "target": 450,
+            "current": 120,
+            "unit": "分钟"
+          },
+          {
+            "label": "本周学习天数",
+            "target": 5,
+            "current": 4,
+            "unit": "天"
+          },
+          {
+            "label": "新掌握词汇",
+            "target": 18,
+            "current": 6,
+            "unit": "词"
+          },
+          {
+            "label": "语法题正确数",
+            "target": 40,
+            "current": 22,
+            "unit": "题"
+          }
+        ],
+        "difficulty": {
+          "current": 4.3,
+          "suggested": 4.3,
+          "reason": "最近训练正确率 90%，高于目标区间 75–82%，可以提高一档。",
+          "requiresConfirmation": true
+        },
+        "focus": "语法准确度",
+        "todayMinutes": 40,
+        "completion": {
+          "done": 0,
+          "total": 2,
+          "rate": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "level": "B1",
+        "dailyMinutes": 30,
+        "weeklyDays": 4,
+        "ability": {
+          "level": "B1",
+          "targetLevel": "B2",
+          "overall": 74,
+          "axes": [
+            {
+              "key": "vocabulary",
+              "label": "词汇量",
+              "score": 76,
+              "benchmark": 60,
+              "level": "B2",
+              "confidence": "measured",
+              "source": "词汇测评 80 分 × 60% + 词条平均掌握度 70 × 40%"
+            },
+            {
+              "key": "grammar",
+              "label": "语法准确度",
+              "score": 66,
+              "benchmark": 58,
+              "level": "B1",
+              "confidence": "measured",
+              "source": "语法测评 74 分 × 60% + 语法点平均掌握度 55 × 40%"
+            },
+            {
+              "key": "speaking",
+              "label": "口语表达",
+              "score": 73,
+              "benchmark": 55,
+              "level": "B1",
+              "confidence": "measured",
+              "source": "口语测评 68 分 × 60% + 口语训练正确率 81 × 40%"
+            },
+            {
+              "key": "listening",
+              "label": "听力理解",
+              "score": 83,
+              "benchmark": 62,
+              "level": "B2",
+              "confidence": "estimated",
+              "source": "听写 / 跟读题正确率 83%（24 题）"
+            },
+            {
+              "key": "reading",
+              "label": "阅读理解",
+              "score": 75,
+              "benchmark": 64,
+              "level": "B2",
+              "confidence": "estimated",
+              "source": "完形 / 翻译题正确率 75%（20 题）"
+            },
+            {
+              "key": "writing",
+              "label": "写作",
+              "score": 72,
+              "benchmark": 56,
+              "level": "B1",
+              "confidence": "estimated",
+              "source": "改写 / 翻译题正确率 72%（18 题）"
+            }
+          ],
+          "strengths": [
+            "听力理解 83 分，高于参考均值 21 分",
+            "口语表达 73 分，高于参考均值 18 分"
+          ],
+          "weaknesses": [
+            "各维度接近参考均值，可以开始提高难度",
+            "各维度接近参考均值，可以开始提高难度"
+          ],
+          "updatedAt": "2026-11-14T08:00:00.000Z",
+          "sourceAssessmentId": "aa_vocab"
+        },
+        "dueCount": 20,
+        "recentAccuracy": 60,
+        "weeklyMinutes": 120,
+        "weeklyActiveDays": 4,
+        "weeklyNewMastered": 6,
+        "weeklyGrammarCorrect": 22,
+        "difficultyOverride": 3.7
+      },
+      "expect": {
+        "items": [
+          {
+            "title": "复习到期知识 20 项",
+            "activity": "review",
+            "minutes": 12,
+            "xp": 30,
+            "reason": "复习队列里有 20 项已到复习时间，逾期越久重学成本越高。",
+            "action": {
+              "type": "review"
+            }
+          },
+          {
+            "title": "弱点专项 · 语法准确度",
+            "activity": "grammar",
+            "minutes": 11,
+            "xp": 33,
+            "reason": "语法准确度当前 66 分，是六项能力中最低的一项（测评结果）。",
+            "action": {
+              "type": "training",
+              "kind": "error-correction",
+              "track": "grammar"
+            }
+          },
+          {
+            "title": "新素材 · 拼写与听写",
+            "activity": "vocabulary",
+            "minutes": 7,
+            "xp": 21,
+            "reason": "按每日 30 分钟的目标，剩余 7 分钟用于巩固新词。",
+            "action": {
+              "type": "training",
+              "kind": "spelling",
+              "track": "vocabulary"
+            }
+          }
+        ],
+        "weeklyGoals": [
+          {
+            "label": "本周学习时长",
+            "target": 120,
+            "current": 120,
+            "unit": "分钟"
+          },
+          {
+            "label": "本周学习天数",
+            "target": 4,
+            "current": 4,
+            "unit": "天"
+          },
+          {
+            "label": "新掌握词汇",
+            "target": 8,
+            "current": 6,
+            "unit": "词"
+          },
+          {
+            "label": "语法题正确数",
+            "target": 40,
+            "current": 22,
+            "unit": "题"
+          }
+        ],
+        "difficulty": {
+          "current": 3.7,
+          "suggested": 3.7,
+          "reason": "最近训练正确率 60%，低于目标区间 75–82%，先降低难度稳住正确率。",
+          "requiresConfirmation": false
+        },
+        "focus": "语法准确度 + 到期复习 20 项",
+        "todayMinutes": 30,
+        "completion": {
+          "done": 0,
+          "total": 3,
+          "rate": 0
+        }
+      }
+    }
   ]
 }

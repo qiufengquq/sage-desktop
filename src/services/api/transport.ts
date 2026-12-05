@@ -1,5 +1,6 @@
 import type { ApiError, ApiErrorCode, ApiResult, RequestOptions } from "@/types";
 import { ok } from "@/types/api";
+import { notifyDataChanged } from "@/stores/learning-store";
 import { COMMAND_STATUS, type CommandName } from "./contracts";
 
 export type DataSource = "mock" | "backend";
@@ -10,7 +11,8 @@ export type DataSource = "mock" | "backend";
  * - backend：通过 Tauri Command 调用 Rust 后端
  * 通过 .env 中的 VITE_SAGE_DATA_SOURCE 切换，页面代码无需改动。
  */
-export const dataSource: DataSource = import.meta.env.VITE_SAGE_DATA_SOURCE ?? "mock";
+const configuredSource = import.meta.env.VITE_SAGE_DATA_SOURCE;
+export const dataSource: DataSource = configuredSource === "backend" ? "backend" : "mock";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -103,6 +105,8 @@ async function invokeBackend<T>(command: string, args?: Record<string, unknown>)
 interface ServeOptions {
   args?: Record<string, unknown>;
   request?: RequestOptions;
+  /** 写命令：成功后通知所有挂载中的查询重新取数（mock 侧 commitDb 已自带） */
+  invalidate?: boolean;
 }
 
 /**
@@ -138,6 +142,7 @@ export async function serve<T>(
 
   try {
     const data = await invokeBackend<T>(command, options.args);
+    if (options.invalidate) notifyDataChanged();
     return ok(data);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

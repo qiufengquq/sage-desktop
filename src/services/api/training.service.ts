@@ -147,6 +147,9 @@ export function submitSession(input: {
       // 幂等语义与后端一致：重复提交返回既有结果并标记 duplicate
       return { ...result, duplicate };
     },
-    { args: { sessionId: input.session.id, answers: input.answers } },
+    {
+      args: { sessionId: input.session.id, answers: input.answers },
+      invalidate: true,
+    },
   );
 }

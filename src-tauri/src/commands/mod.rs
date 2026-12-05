@@ -27,6 +27,6 @@ where
 {
     match tauri::async_runtime::spawn_blocking(task).await {
         Ok(result) => result,
-        Err(err) => Err(AppError::internal(format!("数据库任务异常终止：{err}"))),
+        Err(_) => Err(AppError::internal("后台任务没有正常结束，请重试")),
     }
 }

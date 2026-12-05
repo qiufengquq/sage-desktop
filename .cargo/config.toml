@@ -1,0 +1,10 @@
+# 构建期环境变量
+
+[env]
+# sherpa-rs-sys 用 bindgen 生成 C 绑定，需要 libclang。
+# 仓库不带这份二进制；首次构建前执行 `npm run assets`（tauri 脚本会自动执行），
+# 脚本会把 libclang 下载到 build-tools/libclang。`relative = true` 让路径相对于本文件。
+LIBCLANG_PATH = { value = "build-tools/libclang", relative = true }
+# 统一 C 依赖用 release CRT（/MD），避免与 sherpa-onnx 预编译库混用堆。
+CFLAGS = "/MD"
+CXXFLAGS = "/MD"

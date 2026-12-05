@@ -212,10 +212,8 @@ export function ChatPanel() {
   const voice = useVoiceInput({
     onText: (text) => setInput(text),
     contextEntityIds,
-    providerId,
-    model,
     page: "/chat",
-    disabled: !providerId || streaming,
+    disabled: streaming,
   });
 
   const send = async () => {

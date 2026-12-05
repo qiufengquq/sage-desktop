@@ -30,14 +30,6 @@ pub struct SpeechRecognitionView {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SpeechTranscriptionView {
-    pub text: String,
-    pub provider_id: String,
-    pub model: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SpeechLocalStatus {
     /// 是否安装了 en-US 的本地语音识别器
     pub available: bool,

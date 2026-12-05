@@ -44,7 +44,7 @@ export function updateProfile(patch: Partial<UserProfile>): Promise<ApiResult<Us
       });
       return next.profile;
     },
-    { args: { patch } },
+    { args: { patch }, invalidate: true },
   );
 }
 
@@ -75,7 +75,7 @@ export function updateSettings(patch: Partial<AppSettings>): Promise<ApiResult<A
       }));
       return next.settings;
     },
-    { args: { patch } },
+    { args: { patch }, invalidate: true },
   );
 }
 
@@ -136,6 +136,6 @@ export function clearLocalData(): Promise<ApiResult<{ cleared: true }>> {
       commitDb((db) => rebuildPlan(clearLearningRecords(db, now), { reason: "regenerate", now }));
       return { cleared: true } as const;
     },
-    { args: {} },
+    { args: {}, invalidate: true },
   );
 }

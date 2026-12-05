@@ -79,11 +79,11 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 | `settings_get` | — | `AppSettings` | ✅ **SQLite** |
 | `settings_update` | `patch: Partial<AppSettings>` | `AppSettings` | ✅ **SQLite**（点分键 UPSERT，语义等同深合并） |
 | `user_profile_get` | — | `UserProfile` | ✅ **SQLite** |
-| `user_profile_update` | `patch: Partial<UserProfile>` | `UserProfile` | ✅ **SQLite**（局部更新；资料变更后重排计划待阶段 C5） |
+| `user_profile_update` | `patch: Partial<UserProfile>` | `UserProfile` | ✅ **SQLite**（局部更新；预算/等级变化时重排计划） |
 | `sync_status_get` | — | `SyncStatus` | ✅ **SQLite**（如实返回"仅本机" + 真实占用） |
 | `sync_trigger` | — | `SyncStatus` | ⛔ 明确不可用（云同步不在第二阶段范围） |
 | `local_data_summary` | — | `LocalDataSummary` | ✅ **SQLite**（真实计数 + 文件大小） |
-| `local_data_clear` | — | `{ cleared: true }` | ⏳ 阶段 C7（需与计划重建同事务） |
+| `local_data_clear` | — | `{ cleared: true }` | ✅ **SQLite**（删事实数据与计划、重置学习态，保留内容/资料/设置） |
 
 ### 学习总览与数据
 
@@ -196,17 +196,18 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 | 命令 | 入参 | 返回 | 状态 |
 |---|---|---|---|
 | `speech_recognize` | `text`, `contextEntityIds?`, `page?` | `SpeechRecognition` | ✅ **SQLite**（本地发音词库 + 上下文纠错） |
-| `speech_transcribe` | `providerId?`, `model?`, `mime`, `audioBase64` | `SpeechTranscription` | ✅ **桌面端**（服务商 `/audio/transcriptions`） |
+| `speech_local_status` | — | `SpeechLocalStatus` | ✅ 内置模型是否存在 / 支持语言 / 设备 |
+| `speech_local_listen` | `audioBase64` | `SpeechLocalResult` | ✅ **本地推理**（sherpa-onnx + SenseVoice，不联网） |
 
 > 识别策略：
+> - 声学转写由内置 SenseVoice 模型完成，音频只在 Rust 侧处理，不上传；
 > - 词库 `speech_lexicon` 只从 `vocabulary` 同步，不生成词库外的词；
 > - 音近匹配（v/w、th/s、l/r、清浊辅音）+ 字符 n-gram 向量检索 + 上下文加权；
 > - 上下文来自当前练习草案的 `entityId`，到期复习词额外加权；
 > - 每次纠正写 `speech_corrections`，供后续个性化排序。
 >
-> 声学识别由引擎负责：WebView2 没有 Web Speech 时，前端用 `MediaRecorder`
-> 录音并调用 `speech_transcribe`；服务商必须支持 OpenAI 兼容的
-> `/audio/transcriptions`（如 `whisper-1`）。
+> 录音为单段非流式，前端单次上限 10 秒；模型缺失时 `speech_local_status`
+> 会返回不可用，输入框自动隐藏语音入口，文本输入不受影响。
 >
 > 麦克风权限：Tauri 已在 `on_permission_request` 中放行 `Microphone`；
 > 若仍提示被拒绝，需要 Windows「隐私和安全性 → 麦克风」允许桌面应用访问。

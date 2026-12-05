@@ -52,9 +52,8 @@ export const COMMANDS = {
   // AI 练习草案（只编排知识库已有条目）
   practiceDraft: "practice_draft",
 
-  // 语音输入（本地词库纠错 / 服务商语音转写）
+  // 语音输入（本地词库纠错 / 内置离线识别）
   speechRecognize: "speech_recognize",
-  speechTranscribe: "speech_transcribe",
   speechLocalStatus: "speech_local_status",
   speechLocalListen: "speech_local_listen",
 
@@ -91,6 +90,7 @@ export const COMMAND_STATUS: Record<CommandName, CommandStatus> = {
   settings_update: "ready",
   sync_status_get: "ready",
   local_data_summary: "ready",
+  local_data_clear: "ready",
   assessment_modules: "ready",
   assessment_submit: "ready",
   assessment_check: "ready",
@@ -112,7 +112,6 @@ export const COMMAND_STATUS: Record<CommandName, CommandStatus> = {
   review_submit: "ready",
   practice_draft: "ready",
   speech_recognize: "ready",
-  speech_transcribe: "ready",
   speech_local_status: "ready",
   speech_local_listen: "ready",
   // AI：只在桌面端可用；mock 模式返回 unavailable，不伪造结果
@@ -128,5 +127,4 @@ export const COMMAND_STATUS: Record<CommandName, CommandStatus> = {
 
   // 尚未实现（Rust 侧返回 unavailable），前端按 mock 回退
   sync_trigger: "planned",
-  local_data_clear: "planned",
 };

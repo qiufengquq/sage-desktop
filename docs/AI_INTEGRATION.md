@@ -149,7 +149,8 @@ ai-core-tauri = { path = "../crates/ai-core-tauri" }
 
 1. **不共享连接**：AI 模块永远是"借用"业务库连接读配置，不新建第二个 `Database`。
 2. **不共享文件**：框架存储根目录在 `ai-core-data/`，与 `sage.db` 物理分离；`local_data_clear` 不影响 AI 目录。
-3. **不破坏迁移**：`0003_ai` 只新增表，不改既有表；`SCHEMA_VERSION` 2 → 3。
+3. **不破坏迁移**：`0003_ai` 只新增表，不改既有表；后续 `0004_speech` 同样只增表，
+   当前 `SCHEMA_VERSION` 为 4。
 4. **密钥不落业务库、不进备份导出、不回传前端**。
 
 ---

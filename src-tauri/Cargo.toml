@@ -27,8 +27,10 @@ sha2 = "0.10"
 # 说明见 docs/AI_INTEGRATION.md §版本。
 ai-core = { path = "../crates/ai-core" }
 ai-core-tauri = { path = "../crates/ai-core-tauri" }
-# 仅用于 `ai_provider_models` 与语音转写：拉取模型列表 / 上传录音。
+# 仅用于 `ai_provider_models`：拉取服务商模型列表。
 # 复用 workspace 的 rustls 配置，避免引入系统 OpenSSL。
-reqwest = { workspace = true, features = ["multipart"] }
-# 录音前端用 base64 传音频，避免在 IPC 里传巨型数字数组
+reqwest = { workspace = true }
+# 内置离线语音识别：sherpa-onnx 预编译库随构建下载，模型随安装包分发
+sherpa-rs = { version = "0.6.8", default-features = false, features = ["download-binaries"] }
+# 录音前端用 base64 传 PCM，避免在 IPC 里传巨型数字数组
 base64 = "0.22"

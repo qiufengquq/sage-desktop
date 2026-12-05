@@ -165,6 +165,8 @@ export function SettingsPage() {
       toast.success("本地学习记录已清理", {
         description: "训练记录、测评成绩、复习日志与掌握度已重置，知识库内容保留。",
       });
+    } else {
+      toast.error("清理没有完成", { description: response.error.message });
     }
   };
 

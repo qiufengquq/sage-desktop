@@ -95,6 +95,6 @@ export function submitReview(input: {
       if (!result) throw new Error("internal:复习提交失败");
       return result;
     },
-    { args: { ...input, submissionId } },
+    { args: { ...input, submissionId }, invalidate: true },
   );
 }

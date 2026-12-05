@@ -38,7 +38,7 @@ export function regeneratePlan(options: RequestOptions = {}): Promise<ApiResult<
       const next = commitDb((db) => rebuildPlan(db, { reason: "regenerate", now }));
       return decoratePlan(next, now) as StudyPlan;
     },
-    { request: options },
+    { request: options, invalidate: true },
   );
 }
 
@@ -51,7 +51,7 @@ export function applyDifficulty(level: number): Promise<ApiResult<StudyPlan>> {
       const next = commitDb((db) => applyDifficultyToDb(db, level));
       return decoratePlan(next, now) as StudyPlan;
     },
-    { args: { level } },
+    { args: { level }, invalidate: true },
   );
 }
 
@@ -63,6 +63,6 @@ export function togglePlanItem(itemId: string): Promise<ApiResult<PlanItem[]>> {
       const next = commitDb((db) => applyPlanToggle(db, itemId));
       return next.plan?.today.items ?? [];
     },
-    { args: { itemId } },
+    { args: { itemId }, invalidate: true },
   );
 }

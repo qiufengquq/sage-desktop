@@ -6,19 +6,15 @@
 //! - 待复习 = entity_states 中已到期的条目（内容来自 knowledge_index 视图）
 //! - 快速开始 = exercise_options（题库真实配置）
 
-use std::collections::HashMap;
-
 use chrono::{DateTime, Duration, Local, NaiveDate, SecondsFormat, TimeZone, Timelike, Utc};
 use rusqlite::{Connection, OptionalExtension};
 
+use crate::algorithms::stats::{self, AttemptFact, ReviewFact};
 use crate::error::AppResult;
 use crate::models::dashboard::*;
 use crate::models::state::EntityState;
 use crate::repositories::{exercise_repository, state_repository, user_repository};
 use crate::services::plan_service;
-
-/// 与前端 `stats.ts` 一致：一次复习按 0.5 分钟计入学习时长
-const REVIEW_MINUTES_PER_CARD: f64 = 0.5;
 
 fn iso_date(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()
@@ -39,29 +35,9 @@ fn local_bound(date: NaiveDate) -> String {
 
 /// 最近 N 天的每日事实；没有记录的日期补 0，不插值
 pub fn daily_stats(conn: &Connection, days: i64, now: DateTime<Local>) -> AppResult<Vec<DailyStat>> {
-    let dates: Vec<NaiveDate> = (0..days)
-        .map(|offset| now.date_naive() - Duration::days(days - 1 - offset))
-        .collect();
-    let mut index: HashMap<String, DailyStat> = dates
-        .iter()
-        .map(|date| {
-            let key = iso_date(*date);
-            (
-                key.clone(),
-                DailyStat {
-                    date: key,
-                    minutes: 0,
-                    items: 0,
-                    correct: 0,
-                    xp: 0,
-                    vocabulary_reviewed: 0,
-                    grammar_reviewed: 0,
-                },
-            )
-        })
-        .collect();
-
-    let since = local_bound(*dates.first().unwrap_or(&now.date_naive()));
+    let today = now.date_naive();
+    let first = today - Duration::days(days - 1);
+    let since = local_bound(first);
 
     let mut session_stmt = conn.prepare(
         "SELECT s.track, s.minutes, s.xp, s.finished_at,
@@ -72,38 +48,20 @@ pub fn daily_stats(conn: &Connection, days: i64, now: DateTime<Local>) -> AppRes
              ON a.session_id = s.id
           WHERE s.finished_at >= ?1",
     )?;
-    let sessions = session_stmt
+    let attempts: Vec<AttemptFact> = session_stmt
         .query_map([&since], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, i64>(4)?,
-                row.get::<_, i64>(5)?,
-            ))
+            let finished_at: String = row.get(3)?;
+            Ok(AttemptFact {
+                started_at: finished_at.clone(),
+                finished_at,
+                track: row.get(0)?,
+                minutes: row.get(1)?,
+                xp: row.get(2)?,
+                items: row.get(4)?,
+                correct: row.get(5)?,
+            })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-
-    for (track, minutes, xp, finished_at, items, correct) in sessions {
-        let Some(at) = parse_utc(&finished_at) else { continue };
-        let key = iso_date(at.with_timezone(&Local).date_naive());
-        if let Some(bucket) = index.get_mut(&key) {
-            bucket.minutes += minutes;
-            bucket.xp += xp;
-            bucket.items += items;
-            bucket.correct += correct;
-            if track == "vocabulary" {
-                bucket.vocabulary_reviewed += items;
-            }
-            if track == "grammar" {
-                bucket.grammar_reviewed += items;
-            }
-        }
-    }
-
-    // 复习时长是 0.5 分钟/次，先按浮点累加，最后统一取整
-    let mut review_minutes: HashMap<String, f64> = HashMap::new();
 
     let mut review_stmt = conn.prepare(
         "SELECT r.at, r.xp, COALESCE(e.kind, '') AS kind
@@ -111,82 +69,24 @@ pub fn daily_stats(conn: &Connection, days: i64, now: DateTime<Local>) -> AppRes
            LEFT JOIN entities e ON e.id = r.entity_id
           WHERE r.at >= ?1",
     )?;
-    let reviews = review_stmt
+    let reviews: Vec<ReviewFact> = review_stmt
         .query_map([&since], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, String>(2)?,
-            ))
+            Ok(ReviewFact {
+                at: row.get(0)?,
+                xp: row.get(1)?,
+                entity_kind: row.get(2)?,
+                rating: String::new(),
+            })
         })?
         .collect::<Result<Vec<_>, _>>()?;
 
-    for (at, xp, kind) in reviews {
-        let Some(time) = parse_utc(&at) else { continue };
-        let key = iso_date(time.with_timezone(&Local).date_naive());
-        if let Some(bucket) = index.get_mut(&key) {
-            *review_minutes.entry(key.clone()).or_default() += REVIEW_MINUTES_PER_CARD;
-            bucket.xp += xp;
-            if kind == "word" || kind == "phrase" {
-                bucket.vocabulary_reviewed += 1;
-            }
-            if kind == "grammar" {
-                bucket.grammar_reviewed += 1;
-            }
-        }
-    }
-
-    Ok(dates
-        .iter()
-        .filter_map(|date| index.remove(&iso_date(*date)))
-        .map(|mut bucket| {
-            let extra = review_minutes.get(&bucket.date).copied().unwrap_or(0.0);
-            bucket.minutes += extra.round() as i64;
-            bucket
-        })
-        .collect())
+    let offset = now.offset().local_minus_utc() / 60;
+    Ok(stats::build_daily_stats(&attempts, &reviews, days, today, offset))
 }
 
 /// 连续学习天数：今天还没开始不算断签（与前端 `computeStreak` 一致）
 pub(crate) fn streak_of(daily: &[DailyStat]) -> StreakInfo {
-    let active = |day: &DailyStat| day.minutes > 0;
-    let mut current = 0i64;
-    let mut cursor = daily.len() as i64 - 1;
-    if cursor >= 0 && !active(&daily[cursor as usize]) {
-        cursor -= 1;
-    }
-    while cursor >= 0 && active(&daily[cursor as usize]) {
-        current += 1;
-        cursor -= 1;
-    }
-    let mut longest = 0i64;
-    let mut run = 0i64;
-    for day in daily {
-        if active(day) {
-            run += 1;
-            longest = longest.max(run);
-        } else {
-            run = 0;
-        }
-    }
-
-    StreakInfo {
-        current,
-        longest: longest.max(current),
-        recent: daily
-            .iter()
-            .rev()
-            .take(14)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .map(|day| StreakDay {
-                date: day.date.clone(),
-                active: day.minutes > 0,
-                minutes: day.minutes,
-            })
-            .collect(),
-    }
+    stats::compute_streak(daily)
 }
 
 fn mastery_breakdown(states: &[EntityState]) -> MasteryBreakdown {

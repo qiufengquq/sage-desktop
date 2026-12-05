@@ -24,29 +24,15 @@ export interface SpeechRecognition {
   lexiconSize: number;
 }
 
-export interface SpeechTranscription {
-  text: string;
-  providerId: string;
-  model: string;
-}
-
 export interface SpeechLocalStatus {
-  /** 是否安装了 en-US 的本地语音识别器 */
+  /** 内置离线模型是否就位 */
   available: boolean;
-  /** 本机已安装的识别器语言 */
+  /** 模型支持的语言 */
   cultures: string[];
 }
 
 export interface SpeechLocalTranscript {
   text: string;
-  /** 本次实际使用的识别器语言（如 zh-CN / en-US） */
+  /** 模型判定出的语言（zh / en / ja / ko / yue / auto） */
   culture: string;
-}
-
-export interface SpeechTranscribeInput {
-  providerId?: string;
-  model?: string;
-  /** audio/webm、audio/wav、audio/mp4 ... */
-  mime: string;
-  audioBase64: string;
 }

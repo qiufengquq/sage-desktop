@@ -15,6 +15,7 @@ use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, SecondsFormat, Time
 use rusqlite::{params, Connection};
 
 use crate::algorithms::ability::{self, AbilityProfile, AssessmentSummary};
+use crate::algorithms::planner::{self, PlannerInput, WeakestAxis};
 use crate::database::now_iso;
 use crate::error::{AppError, AppResult};
 use crate::models::plan::*;
@@ -22,10 +23,6 @@ use crate::models::state::EntityState;
 use crate::repositories::{assessment_repository, state_repository, user_repository};
 
 const MODEL: &str = "sage-planner-v1 (rule-based)";
-
-fn clamp_f(value: f64, low: f64, high: f64) -> f64 {
-    value.max(low).min(high)
-}
 
 fn round1(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
@@ -184,124 +181,18 @@ fn ability_of(inputs: &PlanInputs, now_iso: &str) -> AbilityProfile {
 
 /* --------------------------------- 生成规则 -------------------------------- */
 
-fn training_for_axis(axis: &str) -> (&'static str, &'static str) {
-    match axis {
-        "grammar" => ("error-correction", "grammar"),
-        "speaking" => ("shadowing", "speaking"),
-        "listening" => ("dictation", "vocabulary"),
-        "reading" => ("cloze", "vocabulary"),
-        "writing" => ("rewrite", "grammar"),
-        _ => ("multiple-choice", "vocabulary"),
-    }
-}
-
-fn activity_for_axis(axis: &str) -> &'static str {
-    match axis {
-        "grammar" | "writing" => "grammar",
-        "speaking" | "listening" => "speaking",
-        _ => "vocabulary",
-    }
-}
-
-fn weakest_of(profile: &AbilityProfile) -> (String, String, i64, i64, String) {
-    let axis = profile
-        .axes
-        .iter()
-        .min_by(|left, right| left.score.cmp(&right.score).then(left.key.cmp(&right.key)))
-        .cloned();
-    match axis {
-        Some(axis) => (
-            axis.key,
-            axis.label,
-            axis.score,
-            axis.benchmark,
-            axis.confidence,
-        ),
-        None => ("vocabulary".to_string(), "词汇量".to_string(), 0, 0, "estimated".to_string()),
-    }
-}
-
-fn build_difficulty(
-    inputs: &PlanInputs,
-    profile: &AbilityProfile,
-) -> DifficultyAdjustment {
-    let baseline = clamp_f(1.0 + profile.overall as f64 / 25.0, 1.5, 4.5);
-    let mut suggested = baseline;
-    let reason = match inputs.recent_accuracy {
-        None => "还没有最近训练数据，先按能力画像给出起始难度，完成后会自动调整。".to_string(),
-        Some(accuracy) if accuracy > 85 => {
-            suggested = baseline + 0.3;
-            format!("最近训练正确率 {accuracy}%，高于目标区间 75–82%，可以提高一档。")
-        }
-        Some(accuracy) if accuracy < 70 => {
-            suggested = baseline - 0.3;
-            format!("最近训练正确率 {accuracy}%，低于目标区间 75–82%，先降低难度稳住正确率。")
-        }
-        Some(accuracy) => {
-            format!("最近训练正确率 {accuracy}%，处于目标区间 75–82%，保持当前难度。")
-        }
-    };
-
-    let suggested = round1(clamp_f(suggested, 1.0, 5.0));
-    let current = round1(inputs.difficulty_override.unwrap_or(suggested));
-    DifficultyAdjustment {
-        current,
-        suggested,
-        reason,
-        requires_confirmation: inputs.difficulty_override.is_none(),
-    }
-}
-
-fn build_weekly_goals(inputs: &PlanInputs) -> Vec<WeeklyGoal> {
-    vec![
-        WeeklyGoal {
-            id: "wg_minutes".to_string(),
-            label: "本周学习时长".to_string(),
-            target: (inputs.profile.daily_minutes * inputs.profile.weekly_days) as f64,
-            current: inputs.weekly_minutes as f64,
-            unit: "分钟".to_string(),
-            rationale: format!(
-                "每日 {} 分钟 × 每周 {} 天。",
-                inputs.profile.daily_minutes, inputs.profile.weekly_days
-            ),
-        },
-        WeeklyGoal {
-            id: "wg_days".to_string(),
-            label: "本周学习天数".to_string(),
-            target: inputs.profile.weekly_days as f64,
-            current: inputs.weekly_active_days as f64,
-            unit: "天".to_string(),
-            rationale: format!("按你设置的每周 {} 天目标。", inputs.profile.weekly_days),
-        },
-        WeeklyGoal {
-            id: "wg_words".to_string(),
-            label: "新掌握词汇".to_string(),
-            target: f64::max(8.0, (inputs.profile.daily_minutes as f64 / 5.0).round()),
-            current: inputs.weekly_new_mastered as f64,
-            unit: "词".to_string(),
-            rationale: format!("以每日 {} 分钟推算的新增速度。", inputs.profile.daily_minutes),
-        },
-        WeeklyGoal {
-            id: "wg_items".to_string(),
-            label: "语法题正确数".to_string(),
-            target: 40.0,
-            current: inputs.weekly_grammar_correct as f64,
-            unit: "题".to_string(),
-            rationale: "把语法准确度推高一档所需的最小练习量。".to_string(),
-        },
-    ]
-}
-
 fn build_advice(
     inputs: &PlanInputs,
-    weakest: &(String, String, i64, i64, String),
+    weakest: &WeakestAxis,
 ) -> Vec<PlanAdvice> {
     if inputs.states.is_empty() {
         return Vec::new();
     }
     let mut advice = Vec::new();
-    let (axis_key, axis_label, axis_score, axis_benchmark, axis_confidence) = weakest.clone();
-    let (kind, track) = training_for_axis(&axis_key);
+    let axis_label = &weakest.label;
+    let axis_score = weakest.score;
+    let axis_benchmark = weakest.benchmark;
+    let (kind, track) = planner::training_for_axis(&weakest.key);
 
     if inputs.due_count > 0 {
         advice.push(PlanAdvice {
@@ -326,9 +217,9 @@ fn build_advice(
 
     advice.push(PlanAdvice {
         id: "adv_weakest".to_string(),
-        kind: if axis_key == "speaking" {
+        kind: if weakest.key == "speaking" {
             "speaking".to_string()
-        } else if axis_key == "grammar" {
+        } else if weakest.key == "grammar" {
             "grammar".to_string()
         } else {
             "vocabulary".to_string()
@@ -341,7 +232,7 @@ fn build_advice(
         evidence: vec![
             format!(
                 "来源：{}",
-                if axis_confidence == "measured" { "测评结果" } else { "训练表现估算" }
+                if weakest.confidence == "measured" { "测评结果" } else { "训练表现估算" }
             ),
             format!("参考均值 {axis_benchmark} 分，当前 {axis_score} 分"),
         ],
@@ -404,114 +295,38 @@ fn generate(
     now: DateTime<Local>,
 ) -> StudyPlan {
     let today = iso_date(now.date_naive());
-    let budget = inputs.profile.daily_minutes.clamp(10, 120);
-    let weakest = weakest_of(profile);
-    let (axis_key, axis_label, axis_score, _, axis_confidence) = weakest.clone();
-    let (kind, track) = training_for_axis(&axis_key);
+    let core = planner::build_plan_core(&PlannerInput {
+        level: &inputs.profile.level,
+        daily_minutes: inputs.profile.daily_minutes,
+        weekly_days: inputs.profile.weekly_days,
+        ability: profile,
+        due_count: inputs.due_count,
+        recent_accuracy: inputs.recent_accuracy,
+        weekly_minutes: inputs.weekly_minutes,
+        weekly_active_days: inputs.weekly_active_days,
+        weekly_new_mastered: inputs.weekly_new_mastered,
+        weekly_grammar_correct: inputs.weekly_grammar_correct,
+        difficulty_override: inputs.difficulty_override,
+        previous_done,
+    });
 
-    let mut items: Vec<PlanItem> = Vec::new();
-
-    if !inputs.states.is_empty() {
-        let mut used = 0i64;
-
-        if inputs.due_count > 0 {
-            let minutes = ((inputs.due_count as f64 * 0.6).round() as i64).clamp(5, 15);
-            used += minutes;
-            items.push(PlanItem {
-                id: "review".to_string(),
-                title: format!("复习到期知识 {} 项", inputs.due_count),
-                activity: "review".to_string(),
-                minutes,
-                action: PlanItemAction::Review { entity_id: None },
-                done: false,
-                status: "pending".to_string(),
-                xp: minutes * 2 + 6,
-                reason: format!(
-                    "复习队列里有 {} 项已到复习时间，逾期越久重学成本越高。",
-                    inputs.due_count
-                ),
-            });
-        }
-
-        let focus_minutes = ((budget as f64 * 0.35).round() as i64).clamp(6, 20);
-        used += focus_minutes;
-        items.push(PlanItem {
-            id: "focus".to_string(),
-            title: format!("弱点专项 · {axis_label}"),
-            activity: activity_for_axis(&axis_key).to_string(),
-            minutes: focus_minutes,
-            action: PlanItemAction::Training {
-                kind: kind.to_string(),
-                track: track.to_string(),
-            },
-            done: false,
-            status: "pending".to_string(),
-            xp: focus_minutes * 3,
-            reason: format!(
-                "{axis_label}当前 {axis_score} 分，是六项能力中最低的一项（{}）。",
-                if axis_confidence == "measured" { "测评结果" } else { "训练表现估算" }
-            ),
-        });
-
-        let remaining = budget - used;
-        if remaining >= 5 {
-            let minutes = remaining.min(20);
-            items.push(PlanItem {
-                id: "new".to_string(),
-                title: "新素材 · 拼写与听写".to_string(),
-                activity: "vocabulary".to_string(),
-                minutes,
-                action: PlanItemAction::Training {
-                    kind: if inputs.profile.level.as_str() >= "B2" {
-                        "dictation".to_string()
-                    } else {
-                        "spelling".to_string()
-                    },
-                    track: "vocabulary".to_string(),
-                },
-                done: false,
-                status: "pending".to_string(),
-                xp: minutes * 3,
-                reason: format!(
-                    "按每日 {} 分钟的目标，剩余 {} 分钟用于巩固新词。",
-                    inputs.profile.daily_minutes, minutes
-                ),
-            });
-        } else if budget >= 60 {
-            items.push(PlanItem {
-                id: "speaking".to_string(),
-                title: "口语 · 情景对话".to_string(),
-                activity: "speaking".to_string(),
-                minutes: 8,
-                action: PlanItemAction::Training {
-                    kind: "roleplay".to_string(),
-                    track: "speaking".to_string(),
-                },
-                done: false,
-                status: "pending".to_string(),
-                xp: 24,
-                reason: "本次预算较高，追加一段低频高价值的输出练习。".to_string(),
-            });
-        }
-    }
-
-    // 重新生成时保留今天已完成的任务
-    for item in &mut items {
-        if previous_done.contains(&item.action_key()) {
-            item.done = true;
-            item.status = "done".to_string();
-        }
-    }
-
-    let minutes: i64 = items.iter().map(|item| item.minutes).sum();
-    let done = items.iter().filter(|item| item.done).count() as i64;
-    let total = items.len() as i64;
-    let focus = if inputs.states.is_empty() {
-        "知识库为空：先补充内容再生成计划".to_string()
-    } else if inputs.due_count > 0 {
-        format!("{axis_label} + 到期复习 {} 项", inputs.due_count)
+    // 产品约束：知识库为空时不生成任何任务
+    let (focus, items, minutes, done, total) = if inputs.states.is_empty() {
+        (
+            "知识库为空：先补充内容再生成计划".to_string(),
+            Vec::new(),
+            0,
+            0,
+            0,
+        )
     } else {
-        axis_label.clone()
+        (
+            core.focus.clone(),
+            core.items.clone(),
+            core.minutes,
+            core.done,
+            core.total,
+        )
     };
 
     let today_plan = PlanDay {
@@ -532,9 +347,9 @@ fn generate(
                 focus: if index == 0 {
                     focus.clone()
                 } else {
-                    format!("{axis_label} · 待当天生成")
+                    format!("{} · 待当天生成", core.weakest.label)
                 },
-                minutes: if index == 0 { minutes } else { budget },
+                minutes: if index == 0 { minutes } else { core.budget },
                 items: if index == 0 {
                     today_plan.items.clone()
                 } else {
@@ -550,9 +365,9 @@ fn generate(
         profile: profile.clone(),
         today: today_plan,
         week,
-        weekly_goals: build_weekly_goals(inputs),
-        advice: build_advice(inputs, &weakest),
-        difficulty: build_difficulty(inputs, profile),
+        weekly_goals: core.weekly_goals,
+        advice: build_advice(inputs, &core.weakest),
+        difficulty: core.difficulty,
         completion: PlanCompletion {
             done,
             total,

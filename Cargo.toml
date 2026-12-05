@@ -58,3 +58,10 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# sherpa-rs-sys 的 build script 里有 `if cfg!(all(debug_assertions, windows))`
+# 就链接 msvcrtd（debug CRT）的分支；而它下载的预编译库是 release CRT，
+# 两者混用会让进程启动即触发 _CrtIsValidHeapPointer 断言（弹 CRT 错误框）。
+# build script 用非 debug 方式编译，这条分支就不会生效，debug 构建也能正常启动。
+[profile.dev.build-override]
+debug-assertions = false

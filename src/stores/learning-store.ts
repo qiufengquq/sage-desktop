@@ -89,6 +89,16 @@ export function useDataVersion(): number {
   return useLearningStore((state) => state.revision);
 }
 
+/**
+ * backend 模式下的写后通知。
+ *
+ * mock 写入会通过 `commitDb` 递增 `revision`；backend 写入发生在 Rust 侧，
+ * 需要在命令成功后显式调用这里，挂载中的查询才会重新取数。
+ */
+export function notifyDataChanged(): void {
+  useLearningStore.setState((state) => ({ revision: state.revision + 1 }));
+}
+
 /** 测试用：重置为种子数据 */
 export function resetLearningStore(now: Date = new Date()): LearningDb {
   const db = buildSeedDb(now);
