@@ -55,6 +55,14 @@ export const COMMANDS = {
   engineImport: "engine_import",
   engineRemove: "engine_remove",
 
+  // 英语规范库（分级语法与核心词表）
+  referenceOverview: "reference_overview",
+  referenceQuery: "reference_query",
+
+  // 离线语音合成（内置 Kokoro 双语单模型）
+  ttsStatus: "tts_status",
+  ttsSpeak: "tts_speak",
+
   // AI 练习草案（只编排知识库已有条目）
   practiceDraft: "practice_draft",
 
@@ -124,6 +132,10 @@ export const COMMAND_STATUS: Record<CommandName, CommandStatus> = {
   engine_activate: "ready",
   engine_import: "ready",
   engine_remove: "ready",
+  reference_overview: "ready",
+  reference_query: "ready",
+  tts_status: "ready",
+  tts_speak: "ready",
   speech_recognize: "ready",
   speech_local_status: "ready",
   speech_local_listen: "ready",

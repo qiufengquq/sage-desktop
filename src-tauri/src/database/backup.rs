@@ -185,7 +185,7 @@ mod tests {
                 |row| row.get(0),
             )
             .expect("count");
-        assert_eq!(tables, 43);
+        assert_eq!(tables, 45);
 
         drop(restored);
         drop(db);

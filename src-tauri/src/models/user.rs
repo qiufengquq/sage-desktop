@@ -11,6 +11,8 @@ pub struct UserProfile {
     pub id: String,
     pub display_name: String,
     pub handle: String,
+    /// 联系邮箱：只存本机，可以为空
+    pub email: String,
     pub joined_at: String,
     pub level: String,
     pub target_level: String,
@@ -27,6 +29,7 @@ impl UserProfile {
             id: id.to_string(),
             display_name: "学习者".to_string(),
             handle: "@local".to_string(),
+            email: String::new(),
             joined_at: now.to_string(),
             level: "B1".to_string(),
             target_level: "B2".to_string(),

@@ -56,6 +56,15 @@ impl AppError {
             format!("本地数据库已损坏，请从备份恢复（{detail}）"),
         )
     }
+
+    /// 服务层需要按错误码分支时使用（例如区分"用户取消"与真实失败）
+    pub fn code(&self) -> &'static str {
+        self.code
+    }
+
+    pub fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 impl std::fmt::Display for AppError {

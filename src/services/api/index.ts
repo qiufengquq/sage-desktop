@@ -12,6 +12,8 @@ export * as trainingService from "./training.service";
 export * as reviewService from "./review.service";
 export * as practiceService from "./practice.service";
 export * as engineService from "./engine.service";
+export * as referenceService from "./reference.service";
+export * as ttsService from "./tts.service";
 export * as speechService from "./speech.service";
 export * as userService from "./user.service";
 export * as aiService from "./ai.service";

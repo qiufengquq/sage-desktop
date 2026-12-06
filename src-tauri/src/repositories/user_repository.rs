@@ -43,7 +43,8 @@ pub fn ensure_seeded(conn: &Connection) -> AppResult<()> {
 pub fn profile_get(conn: &Connection) -> AppResult<UserProfile> {
     let mut stmt = conn.prepare(
         "SELECT u.id, u.display_name, u.handle, u.joined_at,
-                p.level, p.target_level, p.goal, p.daily_minutes, p.weekly_days, p.timezone
+                p.email, p.level, p.target_level, p.goal,
+                p.daily_minutes, p.weekly_days, p.timezone
            FROM users u
            JOIN user_profiles p ON p.user_id = u.id
           ORDER BY u.joined_at
@@ -56,12 +57,13 @@ pub fn profile_get(conn: &Connection) -> AppResult<UserProfile> {
             display_name: row.get(1)?,
             handle: row.get(2)?,
             joined_at: row.get(3)?,
-            level: row.get(4)?,
-            target_level: row.get(5)?,
-            goal: row.get(6)?,
-            daily_minutes: row.get(7)?,
-            weekly_days: row.get(8)?,
-            timezone: row.get(9)?,
+            email: row.get(4)?,
+            level: row.get(5)?,
+            target_level: row.get(6)?,
+            goal: row.get(7)?,
+            daily_minutes: row.get(8)?,
+            weekly_days: row.get(9)?,
+            timezone: row.get(10)?,
         })
     })?;
 
@@ -95,9 +97,10 @@ fn write_profile(conn: &Connection, profile: &UserProfile, now: &str) -> AppResu
         ],
     )?;
     conn.execute(
-        "INSERT INTO user_profiles(user_id, level, target_level, goal, daily_minutes, weekly_days, timezone, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        "INSERT INTO user_profiles(user_id, email, level, target_level, goal, daily_minutes, weekly_days, timezone, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
          ON CONFLICT(user_id) DO UPDATE SET
+           email = excluded.email,
            level = excluded.level,
            target_level = excluded.target_level,
            goal = excluded.goal,
@@ -107,6 +110,7 @@ fn write_profile(conn: &Connection, profile: &UserProfile, now: &str) -> AppResu
            updated_at = excluded.updated_at",
         rusqlite::params![
             profile.id,
+            profile.email,
             profile.level,
             profile.target_level,
             profile.goal,
@@ -297,6 +301,25 @@ mod tests {
         assert_eq!(updated.daily_minutes, 60);
         assert_eq!(updated.level, "B1", "未传入的字段必须保持不变");
         assert_eq!(updated.weekly_days, 6);
+    }
+
+    #[test]
+    fn profile_email_roundtrip() {
+        let db = Database::open_in_memory().expect("open");
+        db.with_tx(|tx| {
+            ensure_seeded(tx)?;
+            let updated =
+                profile_update(tx, &serde_json::json!({ "email": "learner@example.com" }))?;
+            assert_eq!(updated.email, "learner@example.com");
+            Ok(())
+        })
+        .expect("update");
+
+        db.with_conn(|conn| {
+            assert_eq!(profile_get(conn)?.email, "learner@example.com");
+            Ok(())
+        })
+        .expect("reload");
     }
 
     #[test]

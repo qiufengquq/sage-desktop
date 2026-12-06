@@ -9,6 +9,7 @@ export const userProfile: UserProfile = {
   id: "u_local_01",
   displayName: "林一舟",
   handle: "@yizhou",
+  email: "yizhou@example.com",
   joinedAt: daysAgo(184, 20, 12),
   level: "B1",
   targetLevel: "B2",

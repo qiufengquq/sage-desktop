@@ -14,6 +14,8 @@
     "lint": "oxlint src tests",
     "export:content": "node scripts/export-content.mjs",
     "check:content": "node scripts/export-content.mjs --check",
+    "tts:assets": "node scripts/fetch-tts-assets.mjs",
+    "tts:check": "node scripts/fetch-tts-assets.mjs --check",
     "export:parity": "node scripts/gen-parity.mjs",
     "assets": "node scripts/fetch-assets.mjs",
     "assets:check": "node scripts/fetch-assets.mjs --check",

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { AccentMode, ThemeMode } from "@/types";
+import type { AccentMode, ThemeMode, TtsSettings } from "@/types";
+import { DEFAULT_TTS_SETTINGS } from "@/types/tts";
 
 /** 侧边栏宽度用像素存储：与拖动时的指针位移一一对应，序列化也直观 */
 export const SIDEBAR_DEFAULT_WIDTH = 248;
@@ -46,6 +47,8 @@ interface UiState {
   commandOpen: boolean;
   accent: AccentMode;
   density: "comfortable" | "compact";
+  /** 朗读偏好：设备级设置，不写入后端 */
+  tts: TtsSettings;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
@@ -55,6 +58,7 @@ interface UiState {
   setCommandOpen: (open: boolean) => void;
   setAccent: (accent: AccentMode) => void;
   setDensity: (density: "comfortable" | "compact") => void;
+  setTts: (patch: Partial<TtsSettings>) => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -67,6 +71,7 @@ export const useUiStore = create<UiState>()(
       commandOpen: false,
       accent: "brand",
       density: "comfortable",
+      tts: { ...DEFAULT_TTS_SETTINGS },
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => {
         const current = get().theme;
@@ -85,16 +90,42 @@ export const useUiStore = create<UiState>()(
       setCommandOpen: (commandOpen) => set({ commandOpen }),
       setAccent: (accent) => set({ accent }),
       setDensity: (density) => set({ density }),
+      setTts: (patch) => set({ tts: { ...get().tts, ...patch } }),
     }),
     {
       name: "sage.ui",
+      version: 2,
+      // v1 的朗读默认是关闭；升级到 v2 时改回默认开启，之后用户手动关闭会保留
+      migrate: (persisted, version) => {
+        const stored = (persisted ?? {}) as Partial<UiState>;
+        const tts = { ...DEFAULT_TTS_SETTINGS, ...(stored.tts ?? {}) };
+        if (version < 2) tts.autoSpeak = true;
+        return {
+          theme: stored.theme ?? "system",
+          sidebarCollapsed: stored.sidebarCollapsed ?? false,
+          sidebarWidth: stored.sidebarWidth ?? SIDEBAR_DEFAULT_WIDTH,
+          accent: stored.accent ?? "brand",
+          density: stored.density ?? "comfortable",
+          tts,
+        };
+      },
       partialize: (state) => ({
         theme: state.theme,
         sidebarCollapsed: state.sidebarCollapsed,
         sidebarWidth: state.sidebarWidth,
         accent: state.accent,
         density: state.density,
+        tts: state.tts,
       }),
+      // 旧版本没有 tts 字段：与默认值深合并，避免新增字段读出 undefined
+      merge: (persisted, current) => {
+        const stored = (persisted ?? {}) as Partial<UiState>;
+        return {
+          ...current,
+          ...stored,
+          tts: { ...DEFAULT_TTS_SETTINGS, ...(stored.tts ?? {}) },
+        };
+      },
     },
   ),
 );

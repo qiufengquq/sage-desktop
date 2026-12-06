@@ -18,6 +18,9 @@ use crate::error::{AppError, AppResult};
 const PACK_JSON: &str = include_str!("../content/content_pack.json");
 const VERSION_KEY: &str = "content_pack_version";
 const CHECKSUM_KEY: &str = "content_pack_checksum";
+/// 同步目标表集合的指纹：新增一张表也要触发一次重新同步，
+/// 否则"pack 版本没变、但 TARGETS 多了新表"会让新表一直是空的。
+const TARGETS_KEY: &str = "content_pack_targets";
 
 /// 同步目标：表名 + 冲突键 + 是否需要自动填充时间列
 struct Target {
@@ -116,6 +119,17 @@ const TARGETS: &[Target] = &[
     },
     Target {
         table: "personas",
+        conflict: &["id"],
+        timestamps: true,
+    },
+    // 英语规范库：分级语法与核心词表
+    Target {
+        table: "reference_grammar",
+        conflict: &["id"],
+        timestamps: true,
+    },
+    Target {
+        table: "reference_words",
         conflict: &["id"],
         timestamps: true,
     },
@@ -222,19 +236,33 @@ pub fn sync_force(conn: &mut Connection) -> AppResult<SyncReport> {
     sync_inner(conn, true)
 }
 
+/// 目标表集合的指纹：表名有序拼接后取哈希前缀
+fn targets_signature() -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    for target in TARGETS {
+        hasher.update(target.table.as_bytes());
+        hasher.update(b"|");
+    }
+    format!("{:x}", hasher.finalize())[..12].to_string()
+}
+
 fn sync_inner(conn: &mut Connection, force: bool) -> AppResult<SyncReport> {
     let pack: ContentPack = serde_json::from_str(PACK_JSON)
         .map_err(|e| AppError::internal(format!("内容包不是合法 JSON：{e}")))?;
 
+    let signature = targets_signature();
+
     if !force {
-        if let Some(current) = metadata_get(conn, VERSION_KEY)? {
-            if current == pack.version {
-                return Ok(SyncReport {
-                    version: pack.version,
-                    skipped: true,
-                    rows: 0,
-                });
-            }
+        let same_version =
+            metadata_get(conn, VERSION_KEY)?.as_deref() == Some(pack.version.as_str());
+        let same_targets = metadata_get(conn, TARGETS_KEY)?.as_deref() == Some(signature.as_str());
+        if same_version && same_targets {
+            return Ok(SyncReport {
+                version: pack.version,
+                skipped: true,
+                rows: 0,
+            });
         }
     }
 
@@ -263,6 +291,7 @@ fn sync_inner(conn: &mut Connection, force: bool) -> AppResult<SyncReport> {
     };
     metadata_set(&tx, VERSION_KEY, &pack.version)?;
     metadata_set(&tx, CHECKSUM_KEY, &checksum)?;
+    metadata_set(&tx, TARGETS_KEY, &signature)?;
     if metadata_get(&tx, "seeded_at")?.is_none() {
         metadata_set(&tx, "seeded_at", &now_iso())?;
     }
@@ -330,6 +359,30 @@ mod tests {
         sync_force(&mut conn).expect("force sync");
         assert_eq!(table_count(&conn, "entities"), entities);
         assert_eq!(table_count(&conn, "exercises"), exercises);
+    }
+
+    #[test]
+    fn target_signature_triggers_resync() {
+        let mut conn = fresh_conn();
+        sync(&mut conn).expect("first sync");
+        assert!(
+            metadata_get(&conn, TARGETS_KEY).expect("meta").is_some(),
+            "同步后应记录目标表指纹"
+        );
+        assert!(
+            sync(&mut conn).expect("second sync").skipped,
+            "版本与指纹都一致时应跳过"
+        );
+
+        // 模拟新增 TARGETS 表：指纹缺失时必须重新同步，否则新表会一直是空的
+        conn.execute("DELETE FROM app_metadata WHERE key = ?1", [TARGETS_KEY])
+            .expect("clear signature");
+        let third = sync(&mut conn).expect("third sync");
+        assert!(!third.skipped, "目标表指纹缺失时必须重新同步");
+        assert!(
+            table_count(&conn, "reference_grammar") > 0,
+            "重新同步后规范库应有数据"
+        );
     }
 
     #[test]

@@ -21,7 +21,7 @@ use rusqlite::{Connection, Transaction, TransactionBehavior};
 use crate::error::{AppError, AppResult};
 
 /// 当前程序的数据库结构版本（与最后一个迁移文件一致）
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 7;
 
 /// 数据库文件名
 pub const DB_FILE_NAME: &str = "sage.db";
@@ -191,8 +191,8 @@ mod tests {
                 [],
                 |row| row.get(0),
             )?;
-            // 42 张业务表 + schema_migrations（0005 新增学习引擎四张表）
-            assert_eq!(tables, 43, "表数量与设计不符");
+            // 44 张业务表 + schema_migrations（0005 学习引擎四张 + 0007 规范库两张）
+            assert_eq!(tables, 45, "表数量与设计不符");
 
             let views: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'view'",

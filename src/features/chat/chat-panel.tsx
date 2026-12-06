@@ -1,8 +1,19 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Bot, Check, ChevronsUpDown, Eraser, Loader2, Mic, Send, Square } from "lucide-react";
+import {
+  Bot,
+  Check,
+  ChevronsUpDown,
+  Eraser,
+  Loader2,
+  Mic,
+  Send,
+  Square,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import type { AiStatus, AiStreamFinished } from "@/types/ai";
-import type { ExerciseKind, PracticeDraft, TrainingTrack } from "@/types";
+import type { ExerciseKind, PracticeDraft, TrainingTrack, TtsStatus } from "@/types";
 import {
   aiService,
   dashboardService,
@@ -10,7 +21,10 @@ import {
   engineService,
   knowledgeService,
   practiceService,
+  ttsService,
 } from "@/services/api";
+import { useUiStore } from "@/app/store/ui-store";
+import { speakText, stopSpeech } from "@/lib/tts/speaker";
 import { DEFAULT_KNOWLEDGE_FILTER } from "@/types/knowledge";
 import { composeChatSystem } from "@/lib/ai/persona";
 import { pickMethod } from "@/lib/ai/method-picker";
@@ -194,6 +208,14 @@ export function ChatPanel() {
 
   const engineQuery = useQuery((options) => engineService.getSnapshot(options), []);
   const engine = engineQuery.data;
+
+  // 朗读：本地双模型状态 + 设备级偏好；本地不可用时 speaker 自动回退系统语音
+  const ttsQuery = useQuery<TtsStatus>((options) => ttsService.getStatus(options), []);
+  const ttsSettings = useUiStore((state) => state.tts);
+  const setTts = useUiStore((state) => state.setTts);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  /** 已自动朗读过的消息，避免语速/音色变化时重读 */
+  const spokenRef = useRef<Set<string>>(new Set());
   /** 当前启用的三项：参与 system prompt 组装，也用于顶部标识 */
   const activePersona =
     engine?.personas.find((item) => item.id === engine.selection.personaId) ?? null;
@@ -399,6 +421,10 @@ export function ChatPanel() {
     const text = input.trim();
     if (!text || streaming || !providerId) return;
 
+    // 新一轮生成先停掉上一段朗读，避免两条回复叠着读
+    stopSpeech();
+    setSpeakingId(null);
+
     const history = messages.filter(
       (item) => item.role === "user" || item.status === "done" || item.status === "cancelled",
     );
@@ -483,6 +509,9 @@ export function ChatPanel() {
   };
 
   const stop = async () => {
+    stopSpeech();
+    setSpeakingId(null);
+
     if (requestRef.current) {
       await aiService.cancelStream(requestRef.current);
       return;
@@ -490,6 +519,51 @@ export function ChatPanel() {
     // startStream 还没返回：记下意图，等 requestId 到手再取消
     if (streaming) stopPendingRef.current = true;
   };
+
+  /** 朗读单条回复；再次点同一条会停止 */
+  const speakMessage = useCallback(
+    (message: ChatMessage) => {
+      if (!message.content.trim()) return;
+      stopSpeech();
+      setSpeakingId(message.id);
+      void speakText({
+        text: message.content,
+        settings: ttsSettings,
+        status: ttsQuery.data ?? null,
+      }).finally(() => {
+        setSpeakingId((prev) => (prev === message.id ? null : prev));
+      });
+    },
+    [ttsSettings, ttsQuery.data],
+  );
+
+  const toggleSpeak = (message: ChatMessage) => {
+    if (speakingId === message.id) {
+      stopSpeech();
+      setSpeakingId(null);
+      return;
+    }
+    speakMessage(message);
+  };
+
+  // 自动朗读：扫描所有"已完成且未读"的回复，避免用户紧接着发下一条时漏读
+  useEffect(() => {
+    if (!ttsSettings.autoSpeak) return;
+
+    const pending = messages.filter(
+      (message) =>
+        message.role === "assistant" &&
+        message.status === "done" &&
+        message.content.trim().length > 0 &&
+        !spokenRef.current.has(message.id),
+    );
+    if (pending.length === 0) return;
+
+    // 只读最新一条；更早的标记为已读，避免排队回读造成打断
+    const target = pending[pending.length - 1];
+    for (const message of pending) spokenRef.current.add(message.id);
+    speakMessage(target);
+  }, [messages, ttsSettings.autoSpeak, speakMessage]);
 
   const hasProviders = providers.length > 0;
 
@@ -518,7 +592,12 @@ export function ChatPanel() {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setMessages([])}
+            onClick={() => {
+              stopSpeech();
+              setSpeakingId(null);
+              setMessages([]);
+              spokenRef.current.clear();
+            }}
             disabled={messages.length === 0 || streaming}
             className="text-ink-muted"
           >
@@ -602,12 +681,18 @@ export function ChatPanel() {
                 )}
                 <div
                   className={cn(
-                    "max-w-[85%] rounded-lg px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap",
-                    message.role === "user"
-                      ? "bg-brand-tint text-ink"
-                      : "bg-sunken/60 text-ink-soft",
+                    "flex min-w-0 max-w-[85%] flex-col gap-1",
+                    message.role === "user" ? "items-end" : "items-start",
                   )}
                 >
+                  <div
+                    className={cn(
+                      "rounded-lg px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap",
+                      message.role === "user"
+                        ? "bg-brand-tint text-ink"
+                        : "bg-sunken/60 text-ink-soft",
+                    )}
+                  >
                   {message.methodName && (
                     <span className="mb-1 block text-[10px] leading-relaxed text-ink-muted">
                       本次方法：{message.methodName}
@@ -623,6 +708,23 @@ export function ChatPanel() {
                   )}
                   {message.status === "cancelled" && (
                     <p className="mt-1 text-2xs text-ink-muted">已停止生成</p>
+                  )}
+                  </div>
+
+                  {message.role === "assistant" && message.status === "done" && message.content && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSpeak(message)}
+                      className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] text-ink-muted transition-colors hover:text-brand"
+                      aria-label={speakingId === message.id ? "停止朗读这条回复" : "朗读这条回复"}
+                    >
+                      {speakingId === message.id ? (
+                        <Square className="size-2.5" />
+                      ) : (
+                        <Volume2 className="size-2.5" />
+                      )}
+                      {speakingId === message.id ? "停止" : "朗读"}
+                    </button>
                   )}
                 </div>
               </div>
@@ -772,6 +874,29 @@ export function ChatPanel() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {/* 语音输出开关：与麦克风（语音输入）并列 */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
+                const next = !ttsSettings.autoSpeak;
+                setTts({ autoSpeak: next });
+                if (!next) {
+                  stopSpeech();
+                  setSpeakingId(null);
+                }
+              }}
+              aria-label={ttsSettings.autoSpeak ? "关闭 AI 回复朗读" : "开启 AI 回复朗读"}
+              aria-pressed={ttsSettings.autoSpeak}
+              title={ttsSettings.autoSpeak ? "朗读 AI 回复：开" : "朗读 AI 回复：关"}
+              className={cn(
+                "rounded-full",
+                ttsSettings.autoSpeak ? "text-brand" : "text-ink-muted hover:text-brand",
+              )}
+            >
+              {ttsSettings.autoSpeak ? <Volume2 /> : <VolumeX />}
+            </Button>
 
             <Button
               variant="ghost"

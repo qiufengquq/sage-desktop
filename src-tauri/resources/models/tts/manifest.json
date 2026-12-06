@@ -1,0 +1,37 @@
+{
+  "version": 3,
+  "packages": [
+    {
+      "id": "melo-zh-en",
+      "kind": "vits",
+      "dir": "melo-zh-en",
+      "model": "melo-zh-en/model.onnx",
+      "tokens": "melo-zh-en/tokens.txt",
+      "lexicon": "melo-zh-en/lexicon.txt",
+      "dictDir": "melo-zh-en/dict",
+      "ruleFsts": "melo-zh-en/date.fst,melo-zh-en/number.fst,melo-zh-en/phone.fst,melo-zh-en/new_heteronym.fst"
+    }
+  ],
+  "voices": [
+    {
+      "id": "zh#0",
+      "package": "melo-zh-en",
+      "lang": "zh",
+      "speakerId": 0,
+      "speaker": "melo-zh-en-single",
+      "name": "标准女声",
+      "pair": "A",
+      "description": "中英混合的单一女声，词级词典按词定音，多音字更准"
+    },
+    {
+      "id": "en#0",
+      "package": "melo-zh-en",
+      "lang": "en",
+      "speakerId": 0,
+      "speaker": "melo-zh-en-single",
+      "name": "标准女声",
+      "pair": "A",
+      "description": "同一音色朗读英文例句，中英切换听感一致"
+    }
+  ]
+}

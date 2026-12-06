@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   BellRing,
+  BookOpen,
   Bot,
   Brain,
   Check,
@@ -12,9 +13,12 @@ import {
   Palette,
   Trash2,
   UserRound,
+  Volume2,
 } from "lucide-react";
 import { AiSection } from "./ai-section";
 import { EngineSection } from "./engine-section";
+import { ReferenceSection } from "./reference-section";
+import { TtsSection } from "./tts-section";
 import { toast } from "sonner";
 import type {
   AccentMode,
@@ -38,21 +42,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
+/**
+ * 分区顺序必须与页面自上而下的实际顺序一致：
+ * 导航、滚动高亮与"上一节/下一节"都依赖这个顺序，
+ * 单纯按功能分组会让点击后的落点与视觉位置错位。
+ */
 const SECTIONS = [
-  { id: "profile", label: "账户与目标", icon: UserRound },
-  { id: "engine", label: "学习引擎", icon: Brain },
+  { id: "profile", label: "账户信息", icon: UserRound },
   { id: "reminder", label: "学习提醒", icon: BellRing },
   { id: "appearance", label: "外观与主题", icon: Palette },
   { id: "sync", label: "数据同步", icon: CloudCheck },
   { id: "local", label: "本地数据", icon: Database },
+  { id: "engine", label: "学习引擎", icon: Brain },
+  { id: "reference", label: "英语规范库", icon: BookOpen },
+  { id: "tts", label: "语音朗读", icon: Volume2 },
   { id: "ai", label: "AI 集成", icon: Bot },
   { id: "about", label: "关于", icon: Info },
 ];
@@ -107,6 +111,8 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  /** 当前滚动到的分区：导航高亮、点击跳转的锚点都以此为准 */
+  const [activeSection, setActiveSection] = useState<string>(SECTIONS[0]?.id ?? "");
 
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
@@ -130,8 +136,14 @@ export function SettingsPage() {
 
   const saveProfile = async () => {
     if (!profile) return;
+    const email = profile.email.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast.error("邮箱格式不正确", { description: "例如 name@example.com；也可以留空" });
+      return;
+    }
+
     setSaving(true);
-    const response = await userService.updateProfile(profile);
+    const response = await userService.updateProfile({ ...profile, email });
     setSaving(false);
     if (response.ok) {
       setProfile(response.data);
@@ -169,6 +181,30 @@ export function SettingsPage() {
       toast.error("清理没有完成", { description: response.error.message });
     }
   };
+
+  // 滚动高亮：设置页在内部容器里滚动，捕获阶段才能收到滚动事件
+  useEffect(() => {
+    const ids = SECTIONS.map((section) => section.id);
+
+    const sync = () => {
+      const offset = 140;
+      let current = ids[0];
+      for (const id of ids) {
+        const element = document.getElementById(id);
+        if (!element) continue;
+        if (element.getBoundingClientRect().top <= offset) current = id;
+      }
+      setActiveSection(current);
+    };
+
+    sync();
+    document.addEventListener("scroll", sync, true);
+    window.addEventListener("resize", sync);
+    return () => {
+      document.removeEventListener("scroll", sync, true);
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
 
   /**
    * 分区跳转必须走脚本滚动，不能改 `location.hash`：
@@ -218,12 +254,22 @@ export function SettingsPage() {
           <ul className="sticky top-2 space-y-0.5">
             {SECTIONS.map((section) => {
               const Icon = section.icon;
+              const active = activeSection === section.id;
               return (
                 <li key={section.id}>
                   <button
                     type="button"
-                    onClick={() => jumpToSection(section.id)}
-                    className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-2xs text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+                    onClick={() => {
+                      setActiveSection(section.id);
+                      jumpToSection(section.id);
+                    }}
+                    aria-current={active ? "true" : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-2xs transition-colors",
+                      active
+                        ? "bg-brand-tint/30 font-medium text-brand"
+                        : "text-ink-muted hover:bg-sunken hover:text-ink",
+                    )}
                   >
                     <Icon className="size-3.5" />
                     {section.label}
@@ -235,9 +281,9 @@ export function SettingsPage() {
         </nav>
 
         <div className="min-w-0 space-y-9">
-          {/* 账户与目标 */}
+          {/* 账户信息 */}
           <section id="profile" className="scroll-mt-4">
-            <SectionTitle icon={UserRound} title="账户与目标" description="用于个性化计划与难度推算" />
+            <SectionTitle icon={UserRound} title="账户信息" description="用户名、邮箱与本机 ID" />
             {profile && (
               <div className="rounded-md border border-line bg-surface p-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -255,64 +301,29 @@ export function SettingsPage() {
                       onChange={(event) => setProfile({ ...profile, handle: event.target.value })}
                     />
                   </Field>
-                  <Field label="当前水平">
-                    <Select
-                      value={profile.level}
-                      onValueChange={(value) =>
-                        setProfile({ ...profile, level: value as UserProfile["level"] })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {["A1", "A2", "B1", "B2", "C1", "C2"].map((level) => (
-                          <SelectItem key={level} value={level}>
-                            {level}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <Field label="邮箱">
+                    <Input
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      placeholder="name@example.com"
+                      value={profile.email}
+                      onChange={(event) => setProfile({ ...profile, email: event.target.value })}
+                    />
                   </Field>
-                  <Field label="目标水平">
-                    <Select
-                      value={profile.targetLevel}
-                      onValueChange={(value) =>
-                        setProfile({ ...profile, targetLevel: value as UserProfile["level"] })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {["A2", "B1", "B2", "C1", "C2"].map((level) => (
-                          <SelectItem key={level} value={level}>
-                            {level}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field label="学习目标" className="sm:col-span-2">
-                    <Select
-                      value={profile.goal}
-                      onValueChange={(value) =>
-                        setProfile({ ...profile, goal: value as UserProfile["goal"] })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="exam">考试（雅思 / 托福 / 四六级）</SelectItem>
-                        <SelectItem value="career">职业发展与工作沟通</SelectItem>
-                        <SelectItem value="travel">旅行与日常沟通</SelectItem>
-                        <SelectItem value="academic">学术阅读与写作</SelectItem>
-                        <SelectItem value="interest">兴趣驱动</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <Field label="ID">
+                    <Input
+                      readOnly
+                      value={profile.id}
+                      aria-label="本机用户 ID（只读）"
+                      className="font-mono text-ink-muted"
+                    />
                   </Field>
                 </div>
+                <p className="mt-3 text-2xs leading-relaxed text-ink-muted">
+                  ID 是本机唯一标识，不可修改；邮箱只保存在本机，不会上传。
+                  水平与学习目标不再在这里手动设置，计划与讲解会按测评记录和学习模型调整。
+                </p>
                 <div className="mt-4 flex items-center gap-2">
                   <Button onClick={saveProfile} disabled={saving}>
                     {saving && <Loader2 className="animate-spin" />}
@@ -570,6 +581,12 @@ export function SettingsPage() {
 
           {/* 学习引擎：模型 / 方法 / 人设 */}
           <EngineSection />
+
+          {/* 英语规范库：分级语法与核心词 */}
+          <ReferenceSection />
+
+          {/* 语音朗读：本地双模型 + 系统回退 */}
+          <TtsSection />
 
           {/* AI 集成 */}
           <AiSection />

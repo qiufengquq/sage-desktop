@@ -32,6 +32,13 @@ const {
   builtInPersonas,
   defaultEngineSelection,
 } = await import(pathToFileURL(resolve(ROOT, "src/services/mock/engine.ts")).href);
+// 规范库按等级分片维护；这里分别引入，避免依赖桶文件的相对解析
+const { grammarA } = await import(pathToFileURL(resolve(ROOT, "src/data/reference/grammar-a.ts")).href);
+const { grammarB } = await import(pathToFileURL(resolve(ROOT, "src/data/reference/grammar-b.ts")).href);
+const { grammarC } = await import(pathToFileURL(resolve(ROOT, "src/data/reference/grammar-c.ts")).href);
+const { referenceWords } = await import(
+  pathToFileURL(resolve(ROOT, "src/data/reference/vocabulary.ts")).href
+);
 
 const EXERCISE_KINDS = [
   "word-match",
@@ -302,6 +309,33 @@ function buildPack() {
     sort_order: index,
   }));
 
+  // 英语规范库：分级语法与核心词表，作为知识库/AI 讲解的对照基准
+  const reference_grammar = [...grammarA, ...grammarB, ...grammarC].map((item, index) => ({
+    id: item.id,
+    level: item.level,
+    category: item.category,
+    title: item.title,
+    title_en: item.titleEn,
+    structure: item.structure,
+    summary: item.summary,
+    examples_json: json(item.examples),
+    pitfalls_json: json(item.pitfalls),
+    sort_order: index,
+  }));
+
+  const reference_words = referenceWords.map((item, index) => ({
+    id: item.id,
+    level: item.level,
+    term: item.term,
+    phonetic: item.phonetic,
+    pos: item.pos,
+    meaning: item.meaning,
+    example: item.example,
+    example_zh: item.exampleZh,
+    roots_json: json(item.roots),
+    sort_order: index,
+  }));
+
   const tables = {
     entities,
     vocabulary,
@@ -321,6 +355,8 @@ function buildPack() {
     learning_models,
     study_methods,
     personas,
+    reference_grammar,
+    reference_words,
   };
 
   const digest = createHash("sha256").update(JSON.stringify(tables)).digest("hex").slice(0, 12);

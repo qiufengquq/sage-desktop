@@ -9,7 +9,7 @@ pub mod services;
 pub mod state;
 
 use ai::commands as ai_commands;
-use commands::{app, engine, knowledge, learning, speech, user};
+use commands::{app, engine, knowledge, learning, reference, speech, tts, user};
 use state::AppState;
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::Manager;
@@ -31,6 +31,10 @@ pub fn run() {
             let state = AppState::init(app.handle())
                 .map_err(|err| Box::new(err) as Box<dyn std::error::Error>)?;
             app.manage(state);
+
+            // 语音模型在后台预热：复制到 ASCII 路径并加载 ONNX，
+            // 避免第一次点试听时长时间无响应
+            services::tts_service::prewarm(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -71,6 +75,12 @@ pub fn run() {
             engine::engine_activate,
             engine::engine_import,
             engine::engine_remove,
+            // 英语规范库（分级语法与核心词表）
+            reference::reference_overview,
+            reference::reference_query,
+            // 离线语音合成（内置 Kokoro 双语单模型）
+            tts::tts_status,
+            tts::tts_speak,
             // AI 练习草案（仅编排知识库已有条目）
             learning::practice_draft,
             // 语音输入：本地词库纠错 + 内置离线识别 + 流式边说边出字

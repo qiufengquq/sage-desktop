@@ -208,6 +208,31 @@ VITE_SAGE_DATA_SOURCE=backend   # 通过 Tauri invoke 调用 Rust
 > 从 `engine_snapshot` 返回的方法库中选择一个（不落库、不改 `engine_selection`），
 > 再随 system prompt 注入；`engine_activate` 的 `method` 分支仅保留给兼容与内部调用。
 
+### 英语规范库
+
+| 命令 | 入参 | 返回 | 状态 |
+|---|---|---|---|
+| `reference_overview` | — | `ReferenceOverview`（六级条目数 + 语法分类统计） | ✅ **SQLite** |
+| `reference_query` | `level?: "A1"…"C2", kind?: "grammar"｜"word", keyword?, limit?`（默认 50，上限 200） | `{ grammar: ReferenceGrammar[], words: ReferenceWord[] }` | ✅ **SQLite** |
+
+> 数据事实源是 `src/data/reference/*`，经 `scripts/export-content.mjs` 导出进内容包后同步到
+> `reference_grammar` / `reference_words`；只读，不参与学习记录。
+> 等级顺序按 CEFR 排列，不按字母序。
+
+### 离线语音合成
+
+| 命令 | 入参 | 返回 | 状态 |
+|---|---|---|---|
+| `tts_status` | — | `TtsStatus`（音色清单、模型是否就位、不可用原因） | ✅ **本地模型** |
+| `tts_speak` | `text`（≤240 字）, `voiceId?`, `speed?`（0.5–1.5） | `TtsAudio`（WAV base64、采样率、时长、是否命中缓存） | ✅ **本地模型** |
+
+> 固定一个 **Kokoro 双语模型**：中英各一个实例（`lang` 是模型配置），
+> 音色通过 `speakerId` 切换；音色清单在 `resources/models/tts/manifest.json`，
+> 模型本体不入 Git（`npm run tts:assets` 在构建机本地安装）。
+> 路径含中文时由 Rust 侧转 8.3 短路径或复制到 ASCII 暂存目录后再加载。
+> 未安装时返回 `unavailable`，前端回退系统语音。
+> 切句、中英分段、队列与打断全部在前端（`src/lib/tts`），Rust 只负责单句合成与缓存。
+
 ### 语音输入
 
 | 命令 | 入参 | 返回 | 状态 |

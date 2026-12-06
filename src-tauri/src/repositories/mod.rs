@@ -9,6 +9,7 @@ pub mod engine_repository;
 pub mod entity_repository;
 pub mod exercise_repository;
 pub mod mastery_repository;
+pub mod reference_repository;
 pub mod review_repository;
 pub mod speech_repository;
 pub mod state_repository;

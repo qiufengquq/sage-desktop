@@ -11,6 +11,16 @@
 AI 对话页还内置**学情分析**：从首页快照与知识库摘要生成学习画像（性格倾向、学习状态、
 需要关注的知识点与建议），关注点可直接跳进知识库详情，画像本身也会作为简报注入对话。
 
+另有**英语规范库**：按 CEFR A1–C2 分级的语法条目（结构、例句、常见错误）与核心词表，
+作为知识库扩充与 AI 讲解的对照基准；可在设置里按等级浏览。
+
+**离线语音合成**：内置 **MeloTTS 中英混合模型**（VITS，单音色同时支持中英），
+中文用词级发音词典 + jieba 分词，多音字按词消歧，并带数字 / 日期 / 多音字
+规范化 FST；英文例句与中文讲解使用同一音色，听感一致，可点击试听。
+模型约 170MB，随构建机本地安装、**不进入 Git**；
+未安装时自动回退系统语音。对话输入框旁有语音输出（朗读，默认开启）与语音输入
+（麦克风）两个开关。
+
 ## 技术栈
 
 React 19 · TypeScript 7（strict）· Vite 8 · Tailwind CSS 4 · shadcn/ui（Radix + CVA）·
@@ -80,7 +90,7 @@ npm run tauri:build  # 桌面安装包 → src-tauri/target/release/bundle/
 - 本地联调可用 `.env.local` 覆盖（优先级高于 `.env.production`）。
 
 命令是否走后端由 `src/services/api/contracts.ts` 的 `COMMAND_STATUS` 逐条声明：
-目前 47 条前端命令中 46 条为 `ready`，仅 `sync_trigger` 仍为 `planned`（按 mock 回退）。
+目前 51 条前端命令中 50 条为 `ready`，仅 `sync_trigger` 仍为 `planned`（按 mock 回退）。
 页面不感知数据来源；Mock 与 Rust 返回同一套 `ApiResult<T>`。
 
 设置页的“清理本地记录”在两种数据源下语义一致：删除训练、测评、复习、掌握度事件与
@@ -91,13 +101,13 @@ npm run tauri:build  # 桌面安装包 → src-tauri/target/release/bundle/
 | 路由 | 模块 | 核心内容 |
 |---|---|---|
 | `/` | 首页 | 任务时间轴、今日指标、掌握度、复习队列、AI 建议、学习数据分区 |
-| `/chat` | AI 对话 | 基于知识库范围的练习对话、流式输出、语音输入，按场景自动选择学习方法，内置学习画像 |
+| `/chat` | AI 对话 | 基于知识库范围的练习对话、流式输出、语音输入，按场景自动选择学习方法，内置学习画像与回复朗读 |
 | `/assessment` | 测评 | 词汇 / 语法 / 口语三个测试，15 个考察维度，含分项结果与能力分级 |
 | `/planner` | AI 规划 | 能力雷达画像、今日计划（可勾选）、每周目标、三条带依据的建议、难度滑杆 |
 | `/knowledge` | 知识库 | SVG 力导向图谱（拖拽/缩放/选中）、三轴筛选、详情抽屉、学习历史与**遗忘预测** |
 | `/training` | 训练 | 12 种训练方式，独立输入控件 + 统一判分与结果接口 |
 | `/review` | 复习 | 到期队列、四档自评、SM-2 重排与复习总结 |
-| `/settings` | 设置 | 资料、**学习引擎（模型/人设）**、提醒、主题、同步状态、本地数据、AI 集成、关于 |
+| `/settings` | 设置 | 账户（显示名称/用户名/邮箱/ID）、**学习引擎（模型/人设）**、英语规范库、语音朗读、提醒、主题、同步状态、本地数据、AI 集成、关于；左侧目录按页面自上而下排列并跟随滚动高亮 |
 
 学习数据的 7/14/30 天聚合、掌握趋势、遗忘曲线与时间分布内嵌在首页分区中。
 
@@ -113,7 +123,8 @@ src/
 ├─ stores/       learning-store（mock 快照 + 跨页刷新版本号）
 ├─ types/        领域类型（可辨识联合优先）
 ├─ hooks/        useQuery / useThemeSync / useHotkey / useVoiceInput
-├─ lib/          utils / date / format / grading / speech / algorithms / ai / engine
+├─ data/         reference（分级语法与核心词表，规范库事实源）
+├─ lib/          utils / date / format / grading / speech / algorithms / ai / engine / tts
 └─ styles/       globals.css（设计 token 唯一来源）
 
 src-tauri/
@@ -157,4 +168,14 @@ src-tauri/
   遗忘预测是基于 SM-2 状态的近似曲线（可解释优先），不是实验室拟合值。
 - 学情分析：画像由首页快照与知识库摘要实时计算，不单独存储历史版本；
   性格标签是启发式判断，只用于调整对话语气与建议，不作为测评结论。
+- 账户信息：邮箱只存本机、不上传；当前水平与学习目标不再由设置页编辑，
+  计划与讲解按测评记录与学习模型调整。
+- 英语规范库：第一版覆盖 A1–C2 的核心语法与高频词（语法 49 条 / 核心词 48 个），
+  是可持续扩充的骨架，不是完整语法全书或完整词表；扩充时按同一字段格式追加即可。
+- 离线语音：MeloTTS 模型约 170MB，仓库只提交 `resources/models/tts/manifest.json`
+  与说明，模型本体不入 Git；干净 clone 后需执行 `npm run tts:assets`
+  （或手动解压 `vits-melo-tts-zh_en` 到 `resources/models/tts/melo-zh-en`）再打包。
+  音色名与描述按 `manifest.json` 维护；`packages[].kind` 支持 `vits`（默认）与
+  `kokoro`（旧的 4 对音色，模型文件保留但不参与默认清单）。
+  未安装或合成失败时自动回退系统语音；当前只适配桌面，移动端未做本地合成集成。
 - 打包：已生成图标与配置，未做代码签名与自动更新；离线语音模型会显著增大安装包。

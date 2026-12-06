@@ -4,7 +4,9 @@ pub mod app;
 pub mod engine;
 pub mod knowledge;
 pub mod learning;
+pub mod reference;
 pub mod speech;
+pub mod tts;
 pub mod user;
 
 use std::sync::Arc;

@@ -30,8 +30,9 @@ ai-core-tauri = { path = "../crates/ai-core-tauri" }
 # 仅用于 `ai_provider_models`：拉取服务商模型列表。
 # 复用 workspace 的 rustls 配置，避免引入系统 OpenSSL。
 reqwest = { workspace = true }
-# 内置离线语音识别：sherpa-onnx 预编译库随构建下载，模型随安装包分发
-sherpa-rs = { version = "0.6.8", default-features = false, features = ["download-binaries"] }
+# 内置离线语音识别与合成：sherpa-onnx 预编译库随构建下载，模型按需安装
+# `tts` 开启离线语音合成（VITS / Piper），未开启时只有识别能力
+sherpa-rs = { version = "0.6.8", default-features = false, features = ["download-binaries", "tts"] }
 # 流式识别只在上游 C API 里提供，sherpa-rs 没有封装，直接对接 sys 层
 sherpa-rs-sys = { version = "0.6.8", default-features = false, features = ["download-binaries"] }
 # 录音前端用 base64 传 PCM，避免在 IPC 里传巨型数字数组

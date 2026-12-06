@@ -15,3 +15,5 @@ export type * from "./assessment";
 export type * from "./ai-practice";
 export type * from "./engine";
 export type * from "./learner";
+export type * from "./reference";
+export type * from "./tts";

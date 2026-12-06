@@ -11,6 +11,8 @@ export interface UserProfile {
   id: string;
   displayName: string;
   handle: string;
+  /** 联系邮箱；可以为空，仅本机保存，不上传 */
+  email: string;
   joinedAt: string;
   level: CefrLevel;
   targetLevel: CefrLevel;

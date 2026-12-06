@@ -31,6 +31,18 @@ src-tauri/gen/schemas/
 /src-tauri/resources/models/sense-voice/tokens.txt
 /src-tauri/resources/models/streaming-zipformer-zh-en/
 
+# 内置语音模型：只提交 manifest 与说明，模型由构建机本地安装
+# melo-zh-en  = MeloTTS 中英混合（当前默认，约 170MB）
+# kokoro/     = 旧版 Kokoro 双语（保留兼容，默认不再使用，约 330MB）
+/src-tauri/resources/models/tts/melo-zh-en/
+/src-tauri/resources/models/tts/kokoro/
+/src-tauri/resources/models/tts/.download/
+!/src-tauri/resources/models/tts/manifest.json
+!/src-tauri/resources/models/tts/README.txt
+# 本地开发日志（tts 安装、tauri dev）
+/.dev-backend.log
+/.tts-*.log
+
 # 编辑器
 .vscode/*
 !.vscode/extensions.json
